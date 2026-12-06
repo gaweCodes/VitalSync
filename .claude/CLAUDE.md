@@ -20,9 +20,14 @@ its own repository. Its internals are neither changed nor documented here.
 ## Build, test
 
 ```bash
-dotnet build
+dotnet build -v q -nologo -tl:off
 dotnet test
 ```
+
+Keep the build quiet as shown: errors and warnings still appear, the per-project lines do not. While
+working, run only the affected test project with `dotnet test --project <path to .csproj>`; run the
+whole solution once, at the end. Never read `vitalsync-contrast-rules.json` in
+`src/Frontend/VitalSync.DesignSystem` as a whole — it is large; search it for the entry you need.
 
 Solution file: `VitalSync.slnx`. The SDK is pinned in `global.json`, and Docker is required for the
 container-backed tests. **No Aspire workload** — the AppHost is a `Microsoft.NET.Sdk` project that
