@@ -38,16 +38,12 @@ reason to work around the rule.
 Package versions are managed centrally in `Directory.Packages.props`: a `.csproj` carries
 `<PackageReference Include="..." />` with no `Version`.
 
-**Only LTS releases of .NET.** VitalSync moves to a new .NET version only when it is a Long Term
-Support release; Standard Term Support releases are skipped. A package whose newer version requires
-an STS release of .NET, or a newer compiler than the pinned SDK ships, stays on the latest version
-that supports the current LTS release. Dependabot (`.github/dependabot.yml`) enforces this and keeps
-package families together; the rules are described in `docs/technologies.md`.
+**Only LTS releases of .NET**, and no package or compiler that needs a newer one than the pinned
+SDK; Dependabot enforces it, and the rules are in `docs/technologies.md`.
 
-Every push to `main` is built and tested on GitHub's own machines by `.github/workflows/build.yml`;
-one that changes more than Markdown is then **deployed** by `.github/workflows/deploy.yml` on the
-hosting computer — see `docs/hosting.md`. Only the deployment job runs there, and its steps run in Windows
-PowerShell 5.1.
+Every push to `main` is built and tested by `.github/workflows/build.yml`; one that changes more
+than Markdown is then deployed by `.github/workflows/deploy.yml` on the hosting computer, whose steps
+run in Windows PowerShell 5.1 — see `docs/hosting.md`.
 
 ## Repository map
 
@@ -60,9 +56,8 @@ VitalSync/
 │   └── Services/                   People | Nutrition | Fitness | HealthAnalytics, each
 │                                   Domain | Application | Infrastructure | Api |
 │                                   Grpc.Contracts | IntegrationEvents | MigrationService
-├── docs/                           architecture.md, patterns.md, technologies.md, testing.md,
-│                                   design-system/, hosting.md, hosting-roadmap.md,
-│                                   glossary.md, domains/
+├── docs/                           how VitalSync works, one document per topic;
+│                                   domains/ per business domain
 ├── tools/                          build-time checks, hosting scripts and the operations guide,
 │                                   not shipped
 └── tests/                          mirrors src; a service's tests under Services/<Context>/,
