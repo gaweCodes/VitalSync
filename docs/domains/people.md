@@ -57,9 +57,13 @@ picture and optional slow-changing physiological baseline attributes — **date 
   person can change it afterwards, so every person has a display name from the start, which is
   what an avatar's initials are drawn from.
 - **Profile picture** — optional, and only ever uploaded by the person; a picture the identity
-  provider offers is not taken over. It is a square JPEG, PNG or WebP image of at most 2 MB. The
-  person refers to the picture, and the picture itself is stored apart from the person in People's
-  write database. A new picture replaces the previous one.
+  provider offers is not taken over. It is a square JPEG, PNG or WebP image of at most 2 MB and at
+  most 4096 pixels on a side, a limit that keeps decoding it bounded. It is stored re-encoded in
+  its own format, at most 512 by 512 pixels and without metadata such as location, time or device;
+  a smaller image is not enlarged. 512 pixels keep the largest avatar sharp at 400 percent zoom on
+  a high-density screen. It is an aggregate of its own, keyed by the person identifier, so a person
+  has at most one picture and a new picture replaces the previous one. The person itself does not
+  refer to it.
 - **Date of birth** — any day before today. There is no minimum age. For now, the energy formulas
   used downstream are applied to adults only, so for a person under 18 every calculation that
   depends on age stays unavailable.
@@ -245,14 +249,14 @@ and **crypto-shreds** every copy that physical deletion cannot reach, as describ
   is stored, so every context can encrypt the person's data from then on.
   Personal data in People's events, its integration events included, is marked, so it is encrypted
   with that key. The person's columns are marked like its events: the display name, the date of
-  birth, the biological sex and the time zone.
+  birth, the biological sex and the time zone. So is the image of the profile picture.
 - **Backups do not bring data back.** Backups expire after a bounded retention period, and People
   applies its erasures again after a restore, as described in
   [Hosting](../hosting.md#backups).
 
-Within People, the person's data spans three aggregates — the person, the measurement history
-and the authenticated identity — and one command changes one aggregate. The removal therefore
-starts with the person and fans out from there:
+Within People, the person's data spans four aggregates — the person, the measurement history,
+the profile picture and the authenticated identity — and one command changes one aggregate. The
+removal therefore starts with the person and fans out from there:
 
 - **Thessera starts the erasure.** People erases a person through Thessera's erasure for personal
   data: it deletes the person's key from the shared key store, records the person identifier as
@@ -264,12 +268,15 @@ starts with the person and fans out from there:
   data can no longer be encrypted. The pseudonyms need no encryption, because only People's secret
   links them to an identity.
 - **Each further aggregate is removed by a command of its own.** A reaction to the removal event
-  sends one command for the measurement history and one command per pseudonym, which removes
-  that authenticated identity. It needs nothing but the event to do so. Each command runs in its
-  own transaction and is retried on failure, so People is consistent again shortly after, not at
-  the moment the person is removed.
+  sends one command for the measurement history, one for the profile picture and one command per
+  pseudonym, which removes that authenticated identity. It needs nothing but the event to do so.
+  Each command runs in its own transaction and is retried on failure, so People is consistent
+  again shortly after, not at the moment the person is removed.
 - **Removing what is already gone succeeds.** Every removal command treats a missing aggregate as
   success, because it may run more than once.
+- **A late write cannot bring data back.** Personal data of a removed person can no longer be
+  encrypted, so writing it is refused. A profile picture uploaded after the removal is therefore
+  never stored, although no reaction to the removal event is left to delete it.
 - **Erasures are applied again at start.** Thessera sends the removal command again at every start
   for each person erased within the retention period, so a restore cannot bring a person back for
   longer than until the next start. A restored person raises the removal event again, so every other
@@ -288,10 +295,12 @@ sweep removes it, as described in [Authenticated identity](#authenticated-identi
 
 Following the per-aggregate rule in [Patterns](../patterns.md):
 
-- **State-stored:** the person, including its preferences, and the authenticated identity are
-  CRUD-shaped, where full edit history has no clear business value. The profile picture is stored
-  in People's write database apart from the person, as plaintext, so removing the person deletes it
-  physically.
+- **State-stored:** the person, including its preferences, the profile picture and the
+  authenticated identity are CRUD-shaped, where full edit history has no clear business value. The
+  profile picture is an aggregate of its own because no rule ties it to the person's other data:
+  uploading or replacing it neither loads the person's other data nor conflicts with a change to
+  it. Its image is a marked column, encrypted with the person's key, so an erased picture is
+  unreadable in backups too. The picture's events never carry the image.
 - **Event-sourced:** the **measurement history** — weight, height and daily activity level over
   time, one stream per person — is append-only by nature and carries genuine analytical value,
   including retroactive corrections.
