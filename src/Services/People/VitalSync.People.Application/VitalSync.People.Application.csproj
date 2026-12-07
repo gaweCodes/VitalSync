@@ -2,10 +2,18 @@
 
   <ItemGroup>
     <PackageReference Include="GaWeCodes.Thessera.Analyzers" PrivateAssets="all" />
+    <PackageReference Include="GaWeCodes.Thessera.Application" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\VitalSync.People.Domain\VitalSync.People.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="GaWeCodes.Thessera.Application.Cqrs" />
+    <Using Include="GaWeCodes.Thessera.Application.DomainEvents" />
+    <Using Include="GaWeCodes.Thessera.Application.Persistence" />
+    <Using Include="GaWeCodes.Thessera.Application.Results" />
   </ItemGroup>
 
 </Project>

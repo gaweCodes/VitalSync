@@ -4,6 +4,8 @@ aggregate-stream measurement-history/guid
 
 aggregate-stream person/guid
 
+aggregate-stream profile-picture/guid
+
 domain-event authenticated-identity-mapped-to-existing-person-v1
   PersonId : guid
   Pseudonym : string
@@ -87,13 +89,14 @@ domain-event profile-changed-v1
   DisplayName : string
   PersonId : guid
 
-domain-event profile-picture-changed-v1
+domain-event profile-picture-deleted-v1
   PersonId : guid
-  ProfilePictureId : guid
 
-domain-event profile-picture-removed-v1
+domain-event profile-picture-uploaded-v1
+  Format : int
+  Image : ReadOnlyMemory`1
   PersonId : guid
-  ProfilePictureId : guid
+  PictureId : guid
 
 domain-event pseudonym-added-v1
   PersonId : guid

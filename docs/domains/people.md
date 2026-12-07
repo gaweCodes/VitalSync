@@ -4,10 +4,11 @@ The business domain concerned with who a person is inside VitalSync, how their b
 and daily activity evolve over time, which household they belong to, who may view their personal
 data, and their cross-domain defaults.
 
-**Status:** the bounded context is cut, and its domain layer exists: the person with its
-preferences, the measurement history and the authenticated identity. The application layer and
-everything above it are not implemented yet, so the rest of this document still describes intent
-rather than shipped behavior. Households and data sharing follow later.
+**Status:** the bounded context is cut, and its domain and application layers exist: the person
+with its preferences, the measurement history, the profile picture and the authenticated identity,
+with the commands, queries and policies acting on them. Infrastructure, API and everything above
+them are not implemented yet, so the rest of this document still describes intent rather than
+shipped behavior. Households and data sharing follow later.
 
 ## Purpose
 
@@ -131,18 +132,23 @@ everything uses the person identifier.
 - **Changing the identity provider** needs the new identities mapped to the existing person
   identifiers before the switch, as a migration; otherwise the first sign-in with a new identity
   creates a new, empty person. Each new mapping is an aggregate of its own, and a reaction to it
-  adds its pseudonym to the person. Several authenticated identities may point to the same person
-  identifier, so an old and a new identity provider can work side by side for a transition.
+  adds its pseudonym to the person. Mapping an identity again to the person it already points to
+  changes nothing; mapping it to a different person is refused, so an identity never stays with
+  another person while the mapping reports success. Several authenticated identities may point to
+  the same person identifier, so an old and a new identity provider can work side by side for a
+  transition.
 - **The secret is replaced only when it has leaked.** A new secret gives every identity a new
   pseudonym, and since the issuer and the subject are not stored, People cannot compute the new
   pseudonyms in advance. A leaked secret on its own reveals little: together with People's
   database, it only confirms whether an identity someone already knows signs in to VitalSync. On a
   leak, the new secret becomes current and the old one is kept for a transition. Every pseudonym
   carries the version of the secret that produced it in its value. A sign-in looks the identity up
-  under every secret, the current one first; on a hit under an older secret, the new pseudonym is
+  under every secret, the current one first; on a hit under an older secret whose person's key still
+  exists, the new pseudonym is
   mapped to the same person and the old mapping is removed in the same transaction, as when
   changing the identity provider, and a reaction to that removal takes the old pseudonym off the
-  person's list. The transition lasts 30 days. When it ends, the old secret is deleted, and every
+  person's list. If the key is gone, the old mapping is removed and the sign-in answers that no
+  person is mapped, as under the current secret. The transition lasts 30 days. When it ends, the old secret is deleted, and every
   person that still lists only pseudonyms of the old secret, recognised by the version in their
   value, is removed as described in
   [Removing a person](#removing-a-person): a person who has not signed in by then loses the account
@@ -300,7 +306,9 @@ Following the per-aggregate rule in [Patterns](../patterns.md):
   profile picture is an aggregate of its own because no rule ties it to the person's other data:
   uploading or replacing it neither loads the person's other data nor conflicts with a change to
   it. Its image is a marked column, encrypted with the person's key, so an erased picture is
-  unreadable in backups too. The picture's events never carry the image.
+  unreadable in backups too. The upload event carries the image too, because the picture's read
+  model is built from it; there it is marked like the column, so it is encrypted with the same key.
+  The deletion event carries the person identifier alone.
 - **Event-sourced:** the **measurement history** — weight, height and daily activity level over
   time, one stream per person — is append-only by nature and carries genuine analytical value,
   including retroactive corrections.

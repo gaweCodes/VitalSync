@@ -26,12 +26,6 @@ public sealed record TimeZoneChanged(
 [EventName("first-day-of-week-changed-v1")]
 public sealed record FirstDayOfWeekChanged(PersonId PersonId, DayOfWeek FirstDayOfWeek) : DomainEvent;
 
-[EventName("profile-picture-changed-v1")]
-public sealed record ProfilePictureChanged(PersonId PersonId, Guid ProfilePictureId) : DomainEvent;
-
-[EventName("profile-picture-removed-v1")]
-public sealed record ProfilePictureRemoved(PersonId PersonId, Guid ProfilePictureId) : DomainEvent;
-
 [EventName("pseudonym-added-v1")]
 public sealed record PseudonymAdded(PersonId PersonId, AuthenticatedIdentityKey Pseudonym) : DomainEvent;
 

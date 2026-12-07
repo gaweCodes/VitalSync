@@ -22,8 +22,6 @@ public sealed class Person : AggregateRoot<PersonId, PersonState>
 
     public DayOfWeek FirstDayOfWeek => State.FirstDayOfWeek;
 
-    public Guid? ProfilePictureId => State.ProfilePictureId;
-
     public IReadOnlyCollection<AuthenticatedIdentityKey> Pseudonyms => State.Pseudonyms;
 
     public static Person Create(PersonId personId, DisplayName displayName, AuthenticatedIdentityKey pseudonym)
@@ -70,23 +68,6 @@ public sealed class Person : AggregateRoot<PersonId, PersonState>
         if (firstDayOfWeek != State.FirstDayOfWeek)
         {
             RaiseEvent(new FirstDayOfWeekChanged(Id, firstDayOfWeek));
-        }
-    }
-
-    public void ChangeProfilePicture(ProfilePicture picture)
-    {
-        ArgumentNullException.ThrowIfNull(picture);
-        if (picture.Id.Value != State.ProfilePictureId)
-        {
-            RaiseEvent(new ProfilePictureChanged(Id, picture.Id.Value));
-        }
-    }
-
-    public void RemoveProfilePicture()
-    {
-        if (State.ProfilePictureId is { } pictureId)
-        {
-            RaiseEvent(new ProfilePictureRemoved(Id, pictureId));
         }
     }
 

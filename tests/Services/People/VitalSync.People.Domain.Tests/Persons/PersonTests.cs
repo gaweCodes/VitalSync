@@ -20,7 +20,6 @@ public sealed class PersonTests
         Assert.Equal("Anna Muster", person.DisplayName);
         Assert.Null(person.DateOfBirth);
         Assert.Null(person.BiologicalSex);
-        Assert.Null(person.ProfilePictureId);
         Assert.Equal("Europe/Zurich", person.TimeZone);
         Assert.Equal(DayOfWeek.Monday, person.FirstDayOfWeek);
         Assert.Equal([FirstPseudonym], person.Pseudonyms);
@@ -104,43 +103,6 @@ public sealed class PersonTests
             Violations.CodeOf(() => NewPerson().ChangeFirstDayOfWeek((DayOfWeek)7)));
 
     [Fact]
-    public void A_new_profile_picture_replaces_the_previous_one()
-    {
-        var person = NewPerson();
-        var first = Picture();
-        var second = Picture();
-
-        person.ChangeProfilePicture(first);
-        person.ChangeProfilePicture(second);
-
-        Assert.Equal(second.Id.Value, person.ProfilePictureId);
-        Assert.Equal(new ProfilePictureChanged(person.Id, second.Id.Value), person.DomainEvents.Last());
-    }
-
-    [Fact]
-    public void Removing_the_profile_picture_names_the_picture_to_delete()
-    {
-        var person = NewPerson();
-        var picture = Picture();
-        person.ChangeProfilePicture(picture);
-
-        person.RemoveProfilePicture();
-
-        Assert.Null(person.ProfilePictureId);
-        Assert.Equal(new ProfilePictureRemoved(person.Id, picture.Id.Value), person.DomainEvents.Last());
-    }
-
-    [Fact]
-    public void Removing_a_profile_picture_that_is_not_there_raises_nothing()
-    {
-        var person = NewPerson();
-
-        person.RemoveProfilePicture();
-
-        Assert.Single(person.DomainEvents);
-    }
-
-    [Fact]
     public void Adding_a_pseudonym_the_person_already_lists_changes_nothing()
     {
         var person = NewPerson();
@@ -180,7 +142,4 @@ public sealed class PersonTests
     }
 
     private static Person NewPerson() => Person.Create(PersonId.New(), DisplayName.From("Anna Muster"), FirstPseudonym);
-
-    private static ProfilePicture Picture() =>
-        ProfilePicture.From(ProfilePictureId.New(), ProfilePictureFormat.Jpeg, 50_000, 256, 256);
 }

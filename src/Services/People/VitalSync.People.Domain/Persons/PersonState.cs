@@ -1,23 +1,23 @@
 using GaWeCodes.Thessera.Domain.Aggregates;
 using GaWeCodes.Thessera.Domain.Events;
+using GaWeCodes.Thessera.Domain.Privacy;
 using VitalSync.People.Domain.Identities;
 
 namespace VitalSync.People.Domain.Persons;
 
 public sealed record PersonState(
-    PersonId Id,
-    string DisplayName,
-    DateOnly? DateOfBirth,
-    BiologicalSex? BiologicalSex,
-    string TimeZone,
-    DayOfWeek FirstDayOfWeek,
-    Guid? ProfilePictureId)
+    [property: DataSubject] PersonId Id,
+    [property: PersonalData] string DisplayName,
+    [property: PersonalData] DateOnly? DateOfBirth,
+    [property: PersonalData] BiologicalSex? BiologicalSex,
+    [property: PersonalData] string TimeZone,
+    DayOfWeek FirstDayOfWeek)
     : AggregateState<PersonState, PersonId>
 {
     public IReadOnlyCollection<AuthenticatedIdentityKey> Pseudonyms { get; init; } = new List<AuthenticatedIdentityKey>();
 
     public static PersonState Empty =>
-        new(default, string.Empty, null, null, TimeZoneId.Default.Value, DayOfWeek.Monday, null);
+        new(default, string.Empty, null, null, TimeZoneId.Default.Value, DayOfWeek.Monday);
 
     public override PersonState Apply(IDomainEvent domainEvent) => domainEvent switch
     {
@@ -35,8 +35,6 @@ public sealed record PersonState(
         },
         TimeZoneChanged changed => this with { TimeZone = changed.TimeZone },
         FirstDayOfWeekChanged changed => this with { FirstDayOfWeek = changed.FirstDayOfWeek },
-        ProfilePictureChanged changed => this with { ProfilePictureId = changed.ProfilePictureId },
-        ProfilePictureRemoved => this with { ProfilePictureId = null },
         PseudonymAdded added => this with { Pseudonyms = Pseudonyms.Append(added.Pseudonym).ToList() },
         PseudonymRemoved removed => this with
         {
