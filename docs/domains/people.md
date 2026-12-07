@@ -244,7 +244,8 @@ and **crypto-shreds** every copy that physical deletion cannot reach, as describ
   store when it generates the person identifier, before the mapping that carries the display name
   is stored, so every context can encrypt the person's data from then on.
   Personal data in People's events, its integration events included, is marked, so it is encrypted
-  with that key.
+  with that key. The person's columns are marked like its events: the display name, the date of
+  birth, the biological sex and the time zone.
 - **Backups do not bring data back.** Backups expire after a bounded retention period, and People
   applies its erasures again after a restore, as described in
   [Hosting](../hosting.md#backups).

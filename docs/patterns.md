@@ -302,16 +302,22 @@ wherever it cannot: in messages on their way, in other contexts' copies and in b
   was removed, each context deletes what it holds about that person from its write database, its
   event store and its read database. An event-sourced stream is deleted as a whole, not masked,
   so a rebuild cannot bring the data back.
-- **Personal data in events and messages is encrypted with the person's key.** Fields marked as
-  personal data are stored encrypted, with one key per person, in event streams, in the messages
-  of outboxes, inboxes and dead letters, and in integration events. Deleting the key makes every
-  such copy unreadable at once, in every context and in every backup. Every context may mark fields
-  in its own events; which fields it marks is decided when the context is modelled. Read models and
-  the columns of state-stored aggregates hold plaintext, so for them only physical deletion counts.
+- **Personal data in events, messages and aggregate state is encrypted with the person's key.**
+  Fields marked as personal data are stored encrypted, with one key per person, in event streams,
+  in the messages of outboxes, inboxes and dead letters, in integration events and in the columns
+  of state-stored aggregates. Deleting the key makes every such copy unreadable at once, in every
+  context and in every backup. Every context may mark fields in its own events and aggregate
+  states; which fields it marks is decided when the context is modelled.
+- **What a row is found by stays plaintext.** An encrypted column can be read back, but never
+  searched, sorted, indexed or joined on, so a column that is part of a key or an index is never
+  marked. Where such a column identifies a person, it holds a pseudonym instead of the identity.
+  Read models, these columns and data stored outside an aggregate hold plaintext, so for them only
+  physical deletion counts.
 - **An erased field reads as the default of its type.** A marked field declares no fallback of its
   own, because every context deletes what it holds about the person anyway. The marked fields of a
   domain event are primitive values rather than value objects, so an event whose fields read as
-  their defaults still rehydrates its aggregate without failing a validation.
+  their defaults still rehydrates its aggregate without failing a validation. A state-stored
+  aggregate whose key is gone still loads with its defaults, so its removal can still run.
 - **One key store for the whole system.** The keys live in the database `vitalsync-keys`, which
   belongs to no context, as described in [Architecture](./architecture.md#database-topology).
   People owns the persons, so it alone creates and deletes keys, and it creates a person's key
