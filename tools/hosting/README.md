@@ -332,7 +332,22 @@ Stop-Service actions.runner.*
    signed in to the same tailnet and with a runner of its own.
 3. Deploy as described under [First deployment](#first-deployment). New passwords may be chosen,
    since the old ones are kept only on the old computer. The system starts with empty databases.
-4. Stop the old system, then take a last backup there. Nothing written afterwards is carried over.
+4. On the old computer, stop every service except PostgreSQL, because the backup reads from the
+   running database server. Then take a last backup there and stop the rest of the old system.
+   Nothing written afterwards is carried over.
+
+```powershell
+docker compose -p <project> stop web-frontend backend-for-frontend people-service nutrition-service fitness-service health-analytics-service
+```
+
+```powershell
+.\tools\hosting\Backup-VitalSync.ps1 -Destination "$env:USERPROFILE\Documents\Backups\VitalSync"
+```
+
+```powershell
+docker compose -p <project> stop
+```
+
 5. Copy the backup to the new computer, check it with `Restore-VitalSync.ps1`, then restore it with
    `-IntoRunningSystem`.
 6. Remove the old computer from the tailnet, give the new one the old name so the addresses stay
