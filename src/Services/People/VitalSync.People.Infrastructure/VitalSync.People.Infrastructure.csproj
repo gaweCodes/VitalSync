@@ -2,11 +2,18 @@
 
   <ItemGroup>
     <PackageReference Include="GaWeCodes.Thessera.Analyzers" PrivateAssets="all" />
+    <PackageReference Include="GaWeCodes.Thessera.Persistence.EfCore.Postgres" />
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\VitalSync.People.Application\VitalSync.People.Application.csproj" />
     <ProjectReference Include="..\VitalSync.People.IntegrationEvents\VitalSync.People.IntegrationEvents.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="VitalSync.People.Infrastructure.Tests" />
   </ItemGroup>
 
 </Project>

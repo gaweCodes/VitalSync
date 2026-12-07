@@ -111,8 +111,9 @@ The system is composed and run by the .NET Aspire AppHost in `src/Aspire/VitalSy
 - **`messaging`** — the RabbitMQ broker, with the management plugin and a data volume.
 - **`postgres`** — the single relational engine, with pgAdmin and a data volume.
 - **`<context>-write` and `<context>-read`** — the database pair each context owns.
-- **`vitalsync-keys`** — the key store shared by every context. It arrives together with the first
-  context that marks personal data.
+- **`vitalsync-keys`** — the key store shared by every context, referenced by People's service and
+  its migration worker. The service also receives the key store's master key and the secrets for the
+  pseudonyms of authenticated identities as secret parameters.
 - **`<context>-migration-service`** — the migration worker, which runs to completion before its
   service starts.
 - **`people-service`, `nutrition-service`, `fitness-service`, `health-analytics-service`** — the

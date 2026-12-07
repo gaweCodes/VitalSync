@@ -7,47 +7,47 @@ namespace VitalSync.People.Domain.Measurements;
 
 public sealed record MeasurementHistoryState(
     PersonId Id,
-    ImmutableSortedDictionary<DateOnly, decimal> BodyWeights,
-    ImmutableSortedDictionary<DateOnly, int> Heights,
-    ImmutableSortedDictionary<DateOnly, DailyActivityLevel> DailyActivityLevels)
+    ImmutableSortedDictionary<DateOnly, RecordedValue<decimal>> BodyWeights,
+    ImmutableSortedDictionary<DateOnly, RecordedValue<int>> Heights,
+    ImmutableSortedDictionary<DateOnly, RecordedValue<DailyActivityLevel>> DailyActivityLevels)
     : AggregateState<MeasurementHistoryState, PersonId>
 {
     public static MeasurementHistoryState Empty => new(
         default,
-        ImmutableSortedDictionary<DateOnly, decimal>.Empty,
-        ImmutableSortedDictionary<DateOnly, int>.Empty,
-        ImmutableSortedDictionary<DateOnly, DailyActivityLevel>.Empty);
+        ImmutableSortedDictionary<DateOnly, RecordedValue<decimal>>.Empty,
+        ImmutableSortedDictionary<DateOnly, RecordedValue<int>>.Empty,
+        ImmutableSortedDictionary<DateOnly, RecordedValue<DailyActivityLevel>>.Empty);
 
     public override MeasurementHistoryState Apply(IDomainEvent domainEvent) => domainEvent switch
     {
         BodyWeightRecorded recorded => this with
         {
             Id = recorded.PersonId,
-            BodyWeights = BodyWeights.SetItem(recorded.Day, recorded.Kilograms),
+            BodyWeights = BodyWeights.SetItem(recorded.Day, new(recorded.Kilograms, recorded.RecordedAt)),
         },
         BodyWeightCorrected corrected => this with
         {
-            BodyWeights = BodyWeights.SetItem(corrected.Day, corrected.Kilograms),
+            BodyWeights = BodyWeights.SetItem(corrected.Day, new(corrected.Kilograms, corrected.RecordedAt)),
         },
         BodyWeightRemoved removed => this with { BodyWeights = BodyWeights.Remove(removed.Day) },
         HeightRecorded recorded => this with
         {
             Id = recorded.PersonId,
-            Heights = Heights.SetItem(recorded.Day, recorded.Centimetres),
+            Heights = Heights.SetItem(recorded.Day, new(recorded.Centimetres, recorded.RecordedAt)),
         },
         HeightCorrected corrected => this with
         {
-            Heights = Heights.SetItem(corrected.Day, corrected.Centimetres),
+            Heights = Heights.SetItem(corrected.Day, new(corrected.Centimetres, corrected.RecordedAt)),
         },
         HeightRemoved removed => this with { Heights = Heights.Remove(removed.Day) },
         DailyActivityLevelRecorded recorded => this with
         {
             Id = recorded.PersonId,
-            DailyActivityLevels = DailyActivityLevels.SetItem(recorded.Day, recorded.Level),
+            DailyActivityLevels = DailyActivityLevels.SetItem(recorded.Day, new(recorded.Level, recorded.RecordedAt)),
         },
         DailyActivityLevelCorrected corrected => this with
         {
-            DailyActivityLevels = DailyActivityLevels.SetItem(corrected.Day, corrected.Level),
+            DailyActivityLevels = DailyActivityLevels.SetItem(corrected.Day, new(corrected.Level, corrected.RecordedAt)),
         },
         DailyActivityLevelRemoved removed => this with
         {

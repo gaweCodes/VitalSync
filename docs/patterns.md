@@ -174,10 +174,12 @@ Two obligations follow for every projection handler:
 
 A read model is **rebuildable**, by different means depending on the strategy of the aggregate that
 feeds it: an event-sourced aggregate replays its stream, while a state-stored aggregate has no
-surviving history and instead derives the read model again from its current state. This has a
-consequence worth stating plainly: **every field of a read model fed by a state-stored aggregate
-must be a function of its current state.** A rebuild writes absolute values, never increments. A
-field that needs history belongs to an event-sourced aggregate.
+surviving history and instead derives the read model again from its current state. Either way the
+rebuild writes the read model from the aggregate it gets back, so **every field of a read model must
+be a function of the aggregate's state** — an event-sourced aggregate keeps in its state whatever
+its read model shows, such as when a value was recorded, even where its own decisions do not need
+it. A rebuild writes absolute values, never increments. A field that needs history belongs to an
+event-sourced aggregate.
 
 A rebuild is invoked explicitly, never automatically, and it publishes no integration events.
 

@@ -4,11 +4,12 @@ The business domain concerned with who a person is inside VitalSync, how their b
 and daily activity evolve over time, which household they belong to, who may view their personal
 data, and their cross-domain defaults.
 
-**Status:** the bounded context is cut, and its domain and application layers exist: the person
-with its preferences, the measurement history, the profile picture and the authenticated identity,
-with the commands, queries and policies acting on them. Infrastructure, API and everything above
-them are not implemented yet, so the rest of this document still describes intent rather than
-shipped behavior. Households and data sharing follow later.
+**Status:** the bounded context is cut, and its domain, application and infrastructure layers exist:
+the person with its preferences, the measurement history, the profile picture and the authenticated
+identity, with the commands, queries and policies acting on them, their persistence, their read
+models and the integration events they publish. The API and everything above it are not implemented
+yet, so nothing of this is reachable from outside the service. Households and data sharing follow
+later.
 
 ## Purpose
 
@@ -317,17 +318,22 @@ Following the per-aggregate rule in [Patterns](../patterns.md):
 ## Integration events
 
 People acts primarily as an upstream publisher for the other bounded contexts. Its routing keys take
-the form `people.<event>`, and every event names the person by person identifier.
+the form `people.<event>`, and every event names the person by person identifier. An event carries
+the values its consumers need, so none of them has to ask back, and nothing more. Its personal values
+are encrypted with the person's key on their way through the broker, as described in
+[Patterns](../patterns.md#erasing-personal-data).
 
 - **Published:**
-  - Profile created or changed, including the baseline physiological attributes — consumed by
+  - Profile created, carrying the person identifier alone, or changed, carrying the baseline
+    physiological attributes but not the display name, which no other context needs — consumed by
     [Fitness](./fitness.md) and [Health Analytics](./health-analytics.md).
-  - Body weight, height or daily activity level recorded, corrected or removed — consumed by
-    [Fitness](./fitness.md) (current body weight) and [Health Analytics](./health-analytics.md)
-    (full time series).
-  - Time zone changed — consumed by [Nutrition](./nutrition.md) and [Fitness](./fitness.md) to
-    determine the day of a consumption or a session.
-  - First day of the week changed — consumed by [Fitness](./fitness.md) and
+  - Body weight, height or daily activity level recorded, carrying the day, the value and when it was
+    recorded, or removed, carrying the day — consumed by [Fitness](./fitness.md) (current body weight)
+    and [Health Analytics](./health-analytics.md) (full time series). A correction is published as a
+    recording, because a consumer only needs to learn which value now holds for that day.
+  - Time zone changed, with the new time zone — consumed by [Nutrition](./nutrition.md) and
+    [Fitness](./fitness.md) to determine the day of a consumption or a session.
+  - First day of the week changed, with the new day — consumed by [Fitness](./fitness.md) and
     [Health Analytics](./health-analytics.md).
   - Person removed — consumed by [Nutrition](./nutrition.md), [Fitness](./fitness.md) and
     [Health Analytics](./health-analytics.md), each erasing the personal data it holds about that
@@ -338,6 +344,8 @@ the form `people.<event>`, and every event names the person by person identifier
   - Data sharing granted, updated or revoked — consumed by
     [Health Analytics](./health-analytics.md) (and other contexts if shared later) to enforce
     read-only visibility without synchronous cross-service calls.
+- **Not published:** pseudonyms, authenticated identities and the profile picture, which no other
+  context needs.
 - **Consumed:** none expected initially.
 
 ## Open questions

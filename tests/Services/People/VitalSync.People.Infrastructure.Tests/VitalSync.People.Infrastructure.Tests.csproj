@@ -4,7 +4,7 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
-    <NoWarn>$(NoWarn);CA1707;CA2007</NoWarn>
+    <NoWarn>$(NoWarn);CA1515;CA1707;CA2007</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
@@ -13,7 +13,14 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="GaWeCodes.Thessera.Analyzers" PrivateAssets="all" />
+    <PackageReference Include="GaWeCodes.Thessera.Gdpr" />
+    <PackageReference Include="GaWeCodes.Thessera.Messaging.RabbitMq" />
+    <PackageReference Include="GaWeCodes.Thessera.Persistence.Marten" />
+    <PackageReference Include="GaWeCodes.Thessera.Testing" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Testcontainers.RabbitMq" />
     <PackageReference Include="xunit.runner.visualstudio">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

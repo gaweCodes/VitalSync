@@ -48,6 +48,12 @@ if (!isPublishMode)
     postgres.WithPgAdmin(pgAdmin => pgAdmin.WithImageTag("9.15.0"));
 }
 
+var keyStore = postgres.AddDatabase("vitalsync-keys", "vitalsync-keys");
+var keyStoreMasterKey = builder.AddParameter("vitalsync-keys-master-key", secret: true);
+
+var peoplePseudonymSecretVersion = builder.AddParameter("people-pseudonym-secret-version", secret: true);
+var peoplePseudonymSecret1 = builder.AddParameter("people-pseudonym-secret-1", secret: true);
+
 var peopleWrite = postgres.AddDatabase("people-write", "people-write");
 var peopleRead = postgres.AddDatabase("people-read", "people-read");
 
@@ -64,7 +70,9 @@ var peopleMigrationService = builder.AddDotnetProject("people-migration-service"
     .WithReference(peopleWrite)
     .WaitFor(peopleWrite)
     .WithReference(peopleRead)
-    .WaitFor(peopleRead);
+    .WaitFor(peopleRead)
+    .WithReference(keyStore)
+    .WaitFor(keyStore);
 
 var nutritionMigrationService = builder.AddDotnetProject("nutrition-migration-service", "../../Services/Nutrition/VitalSync.Nutrition.MigrationService/VitalSync.Nutrition.MigrationService.csproj")
     .WithReference(nutritionWrite)
@@ -89,6 +97,11 @@ var peopleService = AsHostedService(builder.AddDotnetProject("people-service", "
     .WaitFor(peopleRead)
     .WithReference(peopleWrite)
     .WaitFor(peopleWrite)
+    .WithReference(keyStore)
+    .WaitFor(keyStore)
+    .WithEnvironment("KeyStore__MasterKey", keyStoreMasterKey)
+    .WithEnvironment("Pseudonyms__CurrentSecretVersion", peoplePseudonymSecretVersion)
+    .WithEnvironment("Pseudonyms__Secrets__1", peoplePseudonymSecret1)
     .WithReference(messaging)
     .WaitFor(messaging)
     .WaitForCompletion(peopleMigrationService)

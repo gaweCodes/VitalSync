@@ -170,6 +170,17 @@ Two consequences are worth knowing. Its composition entry point is called **exac
 And because it is a separate product, its internals are documented in its own repository — this
 documentation describes what VitalSync does with it, not how it works inside.
 
+## SkiaSharp
+
+**SkiaSharp processes uploaded profile pictures.** It is MIT-licensed and wraps Skia, the native
+graphics engine of Chrome and Android. People uses a small part of it: reading an image's header to
+learn its format and dimensions before anything is decoded, then decoding, orienting, scaling and
+encoding it anew, so what is stored carries none of the uploaded file's metadata.
+
+Its engine is native code. The package brings it for Windows; for Linux,
+`SkiaSharp.NativeAssets.Linux.NoDependencies` brings a build that needs no further system libraries
+such as fontconfig.
+
 ## xUnit and the test tooling
 
 **xUnit is the test framework**, used with its built-in assertions. FluentAssertions is deliberately

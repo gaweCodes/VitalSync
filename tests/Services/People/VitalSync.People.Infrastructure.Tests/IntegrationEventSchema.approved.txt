@@ -1,0 +1,70 @@
+integration-event people.body-weight-recorded
+  Day : dateonly
+  EventId : guid
+  Kilograms : decimal
+  OccurredAt : datetimeoffset
+  PersonId : guid
+  RecordedAt : datetimeoffset
+
+integration-event people.body-weight-removed
+  Day : dateonly
+  EventId : guid
+  OccurredAt : datetimeoffset
+  PersonId : guid
+
+integration-event people.daily-activity-level-recorded
+  Day : dateonly
+  EventId : guid
+  Level : string
+  OccurredAt : datetimeoffset
+  PersonId : guid
+  RecordedAt : datetimeoffset
+
+integration-event people.daily-activity-level-removed
+  Day : dateonly
+  EventId : guid
+  OccurredAt : datetimeoffset
+  PersonId : guid
+
+integration-event people.first-day-of-week-changed
+  EventId : guid
+  FirstDayOfWeek : string
+  OccurredAt : datetimeoffset
+  PersonId : guid
+
+integration-event people.height-recorded
+  Centimetres : int
+  Day : dateonly
+  EventId : guid
+  OccurredAt : datetimeoffset
+  PersonId : guid
+  RecordedAt : datetimeoffset
+
+integration-event people.height-removed
+  Day : dateonly
+  EventId : guid
+  OccurredAt : datetimeoffset
+  PersonId : guid
+
+integration-event people.person-removed
+  EventId : guid
+  OccurredAt : datetimeoffset
+  PersonId : guid
+
+integration-event people.profile-changed
+  BiologicalSex : string
+  DateOfBirth : dateonly?
+  EventId : guid
+  OccurredAt : datetimeoffset
+  PersonId : guid
+
+integration-event people.profile-created
+  EventId : guid
+  OccurredAt : datetimeoffset
+  PersonId : guid
+
+integration-event people.time-zone-changed
+  EventId : guid
+  OccurredAt : datetimeoffset
+  PersonId : guid
+  TimeZone : string

@@ -101,6 +101,9 @@ of the key store. It is at least 32 random bytes, written in Base64, and never t
 itself. Each secret has a version number; replacing it adds a secret under the next version, which
 becomes current, and keeps the old one until the transition ends.
 
+The master key of the key store is another. It is 32 random bytes, written in Base64, and created
+once; losing it makes every encrypted personal field unreadable for good.
+
 ## How the owner reaches it
 
 **Every published port is bound to the computer's loopback address, and Tailscale is the only way
@@ -170,8 +173,8 @@ before it counts.**
 - **The key store** — `vitalsync-keys` is backed up on its own. It is not restored with the data,
   because the keys of erased persons would come back with it. It is restored only when it is lost
   itself; the erasures since its newest backup are then lost with it. Its master key is kept like
-  the other secrets; without it, no encrypted personal data can be read. This arrives together with
-  the first context that marks personal data.
+  the other secrets; without it, no encrypted personal data can be read. The backup and restore
+  scripts do not treat it this way yet.
 - **The broker** — its volume is not backed up. Integration events leave a service through its
   outbox, which lives in that service's database, so the databases are what has to survive. This
   is to be confirmed once real messages flow.

@@ -138,6 +138,39 @@ public class HostedComposeProjectTests(PublishedComposeProject compose) : IClass
     }
 
     [Fact]
+    public void PeopleService_TakesTheMasterKeyAndThePseudonymSecretsFromParameters()
+    {
+        var environment = Section(compose.Service("people-service"), "environment");
+
+        Assert.Equal("${VITALSYNC_KEYS_MASTER_KEY}", Scalar(environment, "KeyStore__MasterKey"));
+        Assert.Equal("${PEOPLE_PSEUDONYM_SECRET_VERSION}", Scalar(environment, "Pseudonyms__CurrentSecretVersion"));
+        Assert.Equal("${PEOPLE_PSEUDONYM_SECRET_1}", Scalar(environment, "Pseudonyms__Secrets__1"));
+    }
+
+    [Fact]
+    public void KeyStore_IsReachableOnlyByThePeopleServiceAndItsMigrationWorker()
+    {
+        var reaching = compose.Services
+            .Where(service => Section(service.Value, "environment").Keys.Cast<string>()
+                .Any(key => key.Contains("vitalsync-keys", StringComparison.OrdinalIgnoreCase)))
+            .Select(service => service.Key)
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(["people-migration-service", "people-service"], reaching);
+    }
+
+    [Fact]
+    public void MasterKeyAndPseudonymSecrets_ReachOnlyThePeopleService()
+    {
+        var reaching = compose.Services
+            .Where(service => Section(service.Value, "environment").Keys.Cast<string>()
+                .Any(key => key.StartsWith("KeyStore__", StringComparison.Ordinal) || key.StartsWith("Pseudonyms__", StringComparison.Ordinal)))
+            .Select(service => service.Key);
+
+        Assert.Equal(["people-service"], reaching);
+    }
+
+    [Fact]
     public void Dashboard_RunsTheReleasedImageAtAFixedVersion()
     {
         Assert.Equal("mcr.microsoft.com/aspire/dashboard:17.0.0", Scalar(compose.Service("vitalsync-dashboard"), "image"));

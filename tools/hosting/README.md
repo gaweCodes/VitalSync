@@ -121,8 +121,19 @@ The parameters:
 - **`hosted-postgres-password`** — the password of the PostgreSQL user `postgres`.
 - **`hosted-messaging-password`** — the password of the RabbitMQ user `guest`.
 - **`pgadmin-email`** and **`pgadmin-password`** — the login of pgAdmin.
+- **`vitalsync-keys-master-key`** — the master key of the key store: 32 random bytes in Base64.
+  Losing it makes every encrypted personal field unreadable for good.
+- **`people-pseudonym-secret-version`** and **`people-pseudonym-secret-1`** — People's secret for
+  the pseudonyms of signed-in identities and its version: `1`, and 32 random bytes in Base64, never
+  the master key. Losing the secret loses every person's sign-in.
 
-Keep all four in a password manager as well. `aspire deploy` stores them in plain text in
+The random values come from this command, run once for each of them:
+
+```powershell
+$bytes = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes); [Convert]::ToBase64String($bytes)
+```
+
+Keep all of them in a password manager as well. `aspire deploy` stores them in plain text in
 `src/Aspire/VitalSync.AppHost/aspire-output/.env.Production`, which Git ignores, and below
 `%USERPROFILE%\.aspire\deployments\`.
 
@@ -260,6 +271,11 @@ aspire deploy
 
 Afterwards check that the containers run and the application opens. The dashboard has a new token.
 
+A change that adds a parameter cannot be deployed by the pipeline: it runs `aspire deploy
+--non-interactive`, which stops at a parameter it does not know. Deploy that change once by hand as
+above; `aspire deploy` asks for the new parameter and keeps it, and the pipeline deploys every later
+change again.
+
 ## Stopping and starting
 
 `docker compose ls` lists the Compose project. A stopped project stays stopped across restarts.
@@ -331,7 +347,10 @@ Stop-Service actions.runner.*
 2. Set up the new computer as described under [Setting up a computer](#setting-up-a-computer),
    signed in to the same tailnet and with a runner of its own.
 3. Deploy as described under [First deployment](#first-deployment). New passwords may be chosen,
-   since the old ones are kept only on the old computer. The system starts with empty databases.
+   since the old ones are kept only on the old computer. The master key of the key store and
+   People's pseudonym secrets are the exception: they are the old ones from the password manager,
+   or the restored personal data cannot be read and every person's sign-in is lost. The system
+   starts with empty databases.
 4. On the old computer, stop every service except PostgreSQL, because the backup reads from the
    running database server. Then take a last backup there and stop the rest of the old system.
    Nothing written afterwards is carried over.

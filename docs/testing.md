@@ -4,10 +4,10 @@ Automated tests cover the services and their integrations. This document describ
 at which level and the principles behind it; the tools themselves are described in
 [Technologies](./technologies.md).
 
-**Status:** the BFF and the services exist as skeletons; only the People service has domain code so
-far, and its domain tests are real. Its other test projects each hold a placeholder test until their
-first real one exists, because a test project without tests fails the run; the BFF and the other
-services have none yet. The test categories and the project layout below describe intent for them;
+**Status:** the BFF and the services exist as skeletons; only the People service has code beyond
+that so far, and its domain, application and infrastructure tests are real. Its API test project
+holds a placeholder test until its first real one exists, because a test project without tests fails
+the run; the BFF and the other services have none yet. The test categories and the project layout below describe intent for them;
 the sections from [Design token contrast](#design-token-contrast) onward describe tests that exist.
 
 ## Test categories
@@ -130,6 +130,25 @@ fails in the test run instead of in a running host. The other compares every str
 name and serialized field against an approved snapshot kept next to the tests. A stored event whose
 field is renamed no longer finds it and silently reads the default, so a change to the snapshot is
 only approved when a field was added; anything else needs a successor event under a new name.
+
+## A context's infrastructure
+
+People's infrastructure tests start a host composed like the service itself, against a real
+PostgreSQL and a real RabbitMQ in containers. The broker is not replaced, because Thessera does not
+start a host that publishes integration events without a transport. Until the migrations exist, the
+test host creates its tables itself.
+
+- **Read models** — every projection fills its view from the events, a removed person leaves no row
+  behind, and a read model is rebuilt from the write side.
+- **Integration events** — a change is published, and personal data crosses the broker only
+  encrypted. An approved snapshot of every published contract fails the run when a field is renamed,
+  like the snapshot of the stored events.
+- **Erasure** — an erased person leaves no row in the write database, no readable event stream, no
+  row in the read database and no key. Erasing again succeeds, a command for an erased person ends in
+  the expected failure rather than an exception, and signing in again never leads to the erased
+  person.
+- **The sweep** — it removes a mapping whose person has no key and keeps the others. Its daily
+  schedule runs on a fake clock, so the test does not wait a day.
 
 ## Checks by hand
 

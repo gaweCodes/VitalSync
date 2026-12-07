@@ -168,8 +168,24 @@ public sealed class MeasurementHistoryTests
             .Apply(new HeightRemoved(_personId, Today.AddDays(-1)));
 
         Assert.Equal(_personId, state.Id);
-        Assert.Equal(72.0m, state.BodyWeights[Today]);
+        Assert.Equal(new RecordedValue<decimal>(72.0m, RecordedAt), state.BodyWeights[Today]);
         Assert.Empty(state.Heights);
+    }
+
+    [Fact]
+    public void A_correction_keeps_the_time_it_was_recorded_and_the_same_value_keeps_the_first()
+    {
+        var corrected = RecordedAt.AddHours(2);
+        var later = RecordedAt.AddHours(5);
+        var history = MeasurementHistory.StartWith(_personId, Day(0), BodyWeight.FromKilograms(72.5m));
+        history.Record(Day(-1), Height.FromCentimetres(180));
+
+        history.Record(RecordedDay.From(Today, corrected, Today), BodyWeight.FromKilograms(72.0m));
+        history.Record(RecordedDay.From(Today.AddDays(-1), later, Today), Height.FromCentimetres(180));
+
+        Assert.Equal(new RecordedValue<decimal>(72.0m, corrected), history.BodyWeights[Today]);
+        Assert.Equal(new RecordedValue<int>(180, RecordedAt), history.Heights[Today.AddDays(-1)]);
+        Assert.Empty(history.DailyActivityLevels);
     }
 
     [Fact]
@@ -177,7 +193,7 @@ public sealed class MeasurementHistoryTests
     {
         var state = MeasurementHistoryState.Empty.Apply(new BodyWeightRecorded(_personId, default, default, RecordedAt));
 
-        Assert.Equal(0m, state.BodyWeights[default]);
+        Assert.Equal(0m, state.BodyWeights[default].Value);
     }
 
     private static RecordedDay Day(int offset) => RecordedDay.From(Today.AddDays(offset), RecordedAt, Today);

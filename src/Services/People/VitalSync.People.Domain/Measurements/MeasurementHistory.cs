@@ -20,6 +20,12 @@ public sealed class MeasurementHistory : EventSourcedAggregateRoot<PersonId, Mea
 
     public DailyActivityLevel? CurrentDailyActivityLevel => Latest(State.DailyActivityLevels);
 
+    public IReadOnlyDictionary<DateOnly, RecordedValue<decimal>> BodyWeights => State.BodyWeights;
+
+    public IReadOnlyDictionary<DateOnly, RecordedValue<int>> Heights => State.Heights;
+
+    public IReadOnlyDictionary<DateOnly, RecordedValue<DailyActivityLevel>> DailyActivityLevels => State.DailyActivityLevels;
+
     public static MeasurementHistory StartWith(PersonId personId, RecordedDay day, BodyWeight bodyWeight)
     {
         var history = Start(personId);
@@ -79,15 +85,15 @@ public sealed class MeasurementHistory : EventSourcedAggregateRoot<PersonId, Mea
         return new MeasurementHistory();
     }
 
-    private static TValue? Latest<TValue>(ImmutableSortedDictionary<DateOnly, TValue> values)
+    private static TValue? Latest<TValue>(ImmutableSortedDictionary<DateOnly, RecordedValue<TValue>> values)
         where TValue : struct =>
-        values.IsEmpty ? null : values.Values.Last();
+        values.IsEmpty ? null : values.Values.Last().Value;
 
-    private static TValue? ValueOn<TValue>(ImmutableSortedDictionary<DateOnly, TValue> values, DateOnly day)
+    private static TValue? ValueOn<TValue>(ImmutableSortedDictionary<DateOnly, RecordedValue<TValue>> values, DateOnly day)
         where TValue : struct =>
         values
             .Where(entry => entry.Key <= day)
-            .Select(entry => (TValue?)entry.Value)
+            .Select(entry => (TValue?)entry.Value.Value)
             .LastOrDefault();
 
     private void Record(PersonId personId, RecordedDay day, BodyWeight bodyWeight)
@@ -130,17 +136,18 @@ public sealed class MeasurementHistory : EventSourcedAggregateRoot<PersonId, Mea
     }
 
     private void RecordOrCorrect<TValue>(
-        ImmutableSortedDictionary<DateOnly, TValue> values,
+        ImmutableSortedDictionary<DateOnly, RecordedValue<TValue>> values,
         DateOnly day,
         TValue value,
         IDomainEvent recorded,
         IDomainEvent corrected)
+        where TValue : struct
     {
         if (!values.TryGetValue(day, out var existing))
         {
             RaiseEvent(recorded);
         }
-        else if (!EqualityComparer<TValue>.Default.Equals(existing, value))
+        else if (!EqualityComparer<TValue>.Default.Equals(existing.Value, value))
         {
             RaiseEvent(corrected);
         }
