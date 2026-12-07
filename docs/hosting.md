@@ -180,8 +180,8 @@ before it counts.**
 ## Monitoring
 
 **The services emit logs, traces and metrics through OpenTelemetry, and the Aspire dashboard
-displays them.** When hosted, the dashboard runs as a standalone container at the released version
-that matches the AppHost's Aspire packages.
+displays them.** When hosted, the dashboard runs as a standalone container at a released version of
+the same major and minor version as the AppHost's Aspire packages.
 
 - **Login** — the dashboard asks for a browser token, which it creates anew whenever its container
   starts.

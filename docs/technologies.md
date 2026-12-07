@@ -73,7 +73,8 @@ own configuration before starting them; publishing and deploying never take that
 configuration was requested. The CI pipeline runs a Release build, so it starts the built AppHost
 assembly directly with `dotnet <AppHost>.dll`, and the AppHost builds the projects once more in
 Release before starting them. The `aspire.config.json` at the repository root points `aspire run`
-at `src/Aspire/VitalSync.AppHost`.
+at `src/Aspire/VitalSync.AppHost`, and its `sdk.version` is moved up together with the Aspire
+packages.
 
 The same AppHost also describes the hosted system. A Docker Compose compute environment turns every
 resource into a Compose service: each project becomes a container image built from its project file,
@@ -81,10 +82,12 @@ with no hand-written Dockerfile, and `aspire deploy` builds the images and start
 project. What differs from local development is declared in the AppHost and applies only when
 publishing — restart policies, plain HTTP between the containers, a separate management port for
 the health endpoints, a pgAdmin container of its own, passwords of its own rather than those of the
-development run, the released dashboard image at the AppHost's Aspire version, a dashboard that takes
+development run, a pinned, released dashboard image, a dashboard that takes
 the scheme from the HTTPS proxy in front of it, and ports bound to the loopback address only. The
 dashboard version is pinned rather than following a moving tag, so a restart never brings a
-different dashboard, and it is moved up together with the Aspire packages.
+different dashboard. It shares the major and minor version of the Aspire packages; a patch release
+of the packages can appear before its dashboard image, so the dashboard may stay on an earlier patch
+until that image is released.
 
 The data volumes of the hosted system are declared external, under fixed names. `aspire deploy`
 names the Compose project after a hash of the AppHost's path, and Compose would put that name in

@@ -22,7 +22,8 @@ runner's checkout, as described under [First deployment](#first-deployment).
 ### Tools
 
 - **The .NET SDK** pinned in `global.json`.
-- **The Aspire CLI** at the Aspire version in `Directory.Packages.props`.
+- **The Aspire CLI** at the major and minor Aspire version in `Directory.Packages.props`. A patch
+  release of the packages does not require a newer CLI.
 - **Git** and a checkout of the repository.
 - **PowerShell scripts allowed** for the owner's account. Windows blocks them by default, and both
   the scripts in this folder and every step of the deployment job are PowerShell scripts.
