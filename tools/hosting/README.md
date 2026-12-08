@@ -290,25 +290,33 @@ docker compose -p <project> start
 
 ## Backup
 
-`Backup-VitalSync.ps1` dumps every application database of the running PostgreSQL server into a new
-folder `vitalsync-<timestamp>` below the destination: one custom-format dump per database, the
-server's roles in `globals.sql`, and a `manifest.json` that lists the databases and their table
-counts. Each dump is read back once before it is kept. The folder only receives its final name once
-everything is complete, so an interrupted run never looks like a backup. After a successful run, every
-backup older than 30 days is removed, however few backups there are, so personal data erased from
-the running system survives in a backup for at most 30 days. The age is taken from the timestamp in
-the folder name. The script is meant to run once a day.
+`Backup-VitalSync.ps1` dumps every application database of the running PostgreSQL server except the
+key store into a new folder `vitalsync-<timestamp>` below `-Destination`: one custom-format dump per
+database, the server's roles in `globals.sql`, and a `manifest.json` that lists the databases and
+their table counts. Each dump is read back once before it is kept. The folder only receives its final
+name once everything is complete, so an interrupted run never looks like a backup. After a successful
+run, every backup older than 30 days is removed, however few backups there are, so personal data
+erased from the running system survives in a backup for at most 30 days. The age is taken from the
+timestamp in the folder name. The script is meant to run once a day.
+
+Right after the data, the key store `vitalsync-keys` is backed up the same way into a folder
+`vitalsync-keys-<timestamp>` below `-KeyDestination`, and those backups are removed after 7 days.
+`-KeyDestination` is required and must neither be the folder of `-Destination` nor lie in or around
+it, so the key store can never be restored together with the data. The script stops before backing
+up anything if the server has no key store.
 
 ```powershell
-.\tools\hosting\Backup-VitalSync.ps1 -Destination "$env:USERPROFILE\Documents\Backups\VitalSync"
+.\tools\hosting\Backup-VitalSync.ps1 -Destination "$env:USERPROFILE\Documents\Backups\VitalSync" -KeyDestination "$env:USERPROFILE\Documents\Backups\VitalSync-Keys"
 ```
 
 ## Restore
 
-`Restore-VitalSync.ps1` takes the newest backup below the destination, or the one named with
-`-Backup`.
+`Restore-VitalSync.ps1` restores the data, the key store, or both. With `-Destination` it takes the
+newest data backup below it, or the one named with `-Backup`. With `-KeyDestination` it takes the
+newest backup of the key store below it, or the one named with `-KeyBackup`. A data backup that
+still holds the key store, as older ones do, is restored without it, with a warning.
 
-Without further switches it only checks the backup. It restores into a throwaway PostgreSQL
+Without further switches it only checks the backups. It restores into a throwaway PostgreSQL
 container, checks that every role of the backup exists, compares every database with the manifest
 and removes the container again. The running system is not touched, so this can run as often as
 wanted.
@@ -326,10 +334,19 @@ replaces a password the running system uses, including the new ones chosen on an
 With `-IntoRunningSystem` it replaces the databases of the running system. It asks for
 confirmation first, stops every service that uses the databases, creates the missing roles,
 recreates each database from the backup, checks it against the manifest and starts the services
-again. Everything written since the backup is lost.
+again. Everything written since the backup is lost. At its next start People removes every restored
+person that was erased since the backup.
 
 ```powershell
 .\tools\hosting\Restore-VitalSync.ps1 -Destination "$env:USERPROFILE\Documents\Backups\VitalSync" -IntoRunningSystem
+```
+
+The key store is restored into the running system only when it is lost: the script stops, before
+it stops any service, if `vitalsync-keys` exists and holds any row. There is no switch to override
+this. The erasures since the newest backup of the key store are lost with it.
+
+```powershell
+.\tools\hosting\Restore-VitalSync.ps1 -KeyDestination "$env:USERPROFILE\Documents\Backups\VitalSync-Keys" -IntoRunningSystem
 ```
 
 ## Moving to another computer
@@ -360,15 +377,16 @@ docker compose -p <project> stop web-frontend backend-for-frontend people-servic
 ```
 
 ```powershell
-.\tools\hosting\Backup-VitalSync.ps1 -Destination "$env:USERPROFILE\Documents\Backups\VitalSync"
+.\tools\hosting\Backup-VitalSync.ps1 -Destination "$env:USERPROFILE\Documents\Backups\VitalSync" -KeyDestination "$env:USERPROFILE\Documents\Backups\VitalSync-Keys"
 ```
 
 ```powershell
 docker compose -p <project> stop
 ```
 
-5. Copy the backup to the new computer, check it with `Restore-VitalSync.ps1`, then restore it with
-   `-IntoRunningSystem`.
+5. Copy both backups to the new computer, check them together with `Restore-VitalSync.ps1`, passing
+   `-Destination` and `-KeyDestination`, then restore them with `-IntoRunningSystem`. The new
+   system's key store is still empty at this point, so it may be replaced.
 6. Remove the old computer from the tailnet, give the new one the old name so the addresses stay
    the same, and create the [Serve mappings](#tailscale-serve) again.
 7. [Check access](#checking-access) from outside and from the home network.

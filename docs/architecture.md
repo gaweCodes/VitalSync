@@ -98,7 +98,7 @@ achieved through integration events, not through the database.
 person that encrypts their personal data, as described in
 [Patterns](./patterns.md#erasing-personal-data). It belongs to no context and is platform
 infrastructure, like the broker. People creates and deletes the keys in it; every other context only
-reads them.
+reads them, once it handles personal data that is encrypted.
 
 Today all databases live on one shared PostgreSQL server. Moving a context's databases onto a
 dedicated server later is a supported, non-breaking migration: a connection-string change and a data

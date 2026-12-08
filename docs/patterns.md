@@ -323,10 +323,10 @@ wherever it cannot: in messages on their way, in other contexts' copies and in b
 - **One key store for the whole system.** The keys live in the database `vitalsync-keys`, which
   belongs to no context, as described in [Architecture](./architecture.md#database-topology).
   People owns the persons, so it alone creates and deletes keys, and it creates a person's key
-  when it generates the person identifier. Every other context is connected read-only: it
-  encrypts and decrypts with a key People has created and never creates or deletes one. Every
-  context needs the key store to be reachable to read or write a marked field, and holds its
-  master key.
+  when it generates the person identifier. Another context is connected to it once it reads or
+  writes a marked field, and then read-only: it encrypts and decrypts with a key People has
+  created and never creates or deletes one. Every connected context needs the key store to be
+  reachable to read or write a marked field, and holds its master key.
 - **People remembers the erasures.** Thessera's record of erased persons in the key store is the
   only list of erasures in the system; no other context keeps one. People applies these erasures
   again at every start, as described in [People](./domains/people.md#removing-a-person).

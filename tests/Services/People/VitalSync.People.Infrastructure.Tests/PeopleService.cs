@@ -36,6 +36,10 @@ public sealed class PeopleService : IAsyncLifetime
 
     private readonly RabbitMqContainer broker = new RabbitMqBuilder("rabbitmq:4.3").Build();
 
+    private readonly string masterKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+
+    private readonly string pseudonymSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+
     private IHost? host;
 
     public string? SkipReason { get; private set; }
@@ -61,31 +65,10 @@ public sealed class PeopleService : IAsyncLifetime
 
         foreach (var database in new[] { "people-write", "people-read", "vitalsync-keys" })
         {
-            await CreateDatabaseAsync(database);
+            await ExecuteAsync($"CREATE DATABASE \"{database}\"");
         }
 
-        var builder = Host.CreateApplicationBuilder();
-        builder.Services.AddPeopleInfrastructure(ConnectionStringFor("people-read"));
-        builder.AddThessera(options => options
-            .AddHandlersFrom(typeof(RemovePersonCommand).Assembly)
-            .AddHandlersFrom(typeof(PeopleWriteDbContext).Assembly)
-            .AddDomainEventsFrom(typeof(Person).Assembly)
-            .UseEfCoreStateStore<PeopleWriteDbContext>(WriteConnectionString)
-            .UseMartenEventStore(WriteConnectionString, typeof(MeasurementHistory))
-            .UseWolverineMessaging(BrokerUri, ExchangeName, "people")
-            .UseGdpr(
-                ConnectionStringFor("vitalsync-keys"),
-                Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
-                TimeSpan.FromDays(30),
-                subjectId => new RemovePersonCommand(new PersonId(Guid.Parse(subjectId, CultureInfo.InvariantCulture))))
-            .UseKeyedPseudonyms(1, new Dictionary<int, string> { [1] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)) })
-            .ProvisionInfrastructure(InfrastructureProvisioning.AtStartup)
-            .CustomizeWolverine(wolverine =>
-            {
-                wolverine.Durability.Mode = DurabilityMode.Solo;
-                wolverine.ApplicationAssembly = typeof(RemovePersonCommand).Assembly;
-            }));
-        host = builder.Build();
+        host = BuildHost();
 
         using (var scope = host.Services.CreateScope())
         {
@@ -98,14 +81,25 @@ public sealed class PeopleService : IAsyncLifetime
 
     public async ValueTask DisposeAsync()
     {
-        if (host is not null)
-        {
-            await host.StopAsync();
-            host.Dispose();
-        }
-
+        await StopHostAsync();
         await container.DisposeAsync();
         await broker.DisposeAsync();
+    }
+
+    public async Task RestartAsync(Func<Task> whileStopped)
+    {
+        ArgumentNullException.ThrowIfNull(whileStopped);
+        await StopHostAsync();
+        await whileStopped();
+        host = BuildHost();
+        await host.StartAsync();
+    }
+
+    public async Task CopyDatabaseAsync(string source, string target)
+    {
+        await ExecuteAsync($"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('{source}', '{target}') AND pid <> pg_backend_pid()");
+        await ExecuteAsync($"DROP DATABASE IF EXISTS \"{target}\" WITH (FORCE)");
+        await ExecuteAsync($"CREATE DATABASE \"{target}\" TEMPLATE \"{source}\"");
     }
 
     public async Task<PersonId> SignInAsync(string displayName = "Anna Muster")
@@ -200,12 +194,51 @@ public sealed class PeopleService : IAsyncLifetime
     private string ConnectionStringFor(string database) =>
         new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { Database = database }.ConnectionString;
 
-    private async Task CreateDatabaseAsync(string database)
+    private IHost BuildHost()
     {
-        var created = await container.ExecScriptAsync($"CREATE DATABASE \"{database}\"");
-        if (created.ExitCode != 0)
+        var builder = Host.CreateApplicationBuilder();
+        builder.Services.AddPeopleInfrastructure(ConnectionStringFor("people-read"));
+        builder.AddThessera(options => options
+            .AddHandlersFrom(typeof(RemovePersonCommand).Assembly)
+            .AddHandlersFrom(typeof(PeopleWriteDbContext).Assembly)
+            .AddDomainEventsFrom(typeof(Person).Assembly)
+            .UseEfCoreStateStore<PeopleWriteDbContext>(WriteConnectionString)
+            .UseMartenEventStore(WriteConnectionString, typeof(MeasurementHistory))
+            .UseWolverineMessaging(BrokerUri, ExchangeName, "people")
+            .UseGdpr(
+                ConnectionStringFor("vitalsync-keys"),
+                masterKey,
+                TimeSpan.FromDays(30),
+                subjectId => new RemovePersonCommand(new PersonId(Guid.Parse(subjectId, CultureInfo.InvariantCulture))))
+            .UseKeyedPseudonyms(1, new Dictionary<int, string> { [1] = pseudonymSecret })
+            .ProvisionInfrastructure(InfrastructureProvisioning.AtStartup)
+            .CustomizeWolverine(wolverine =>
+            {
+                wolverine.Durability.Mode = DurabilityMode.Solo;
+                wolverine.ApplicationAssembly = typeof(RemovePersonCommand).Assembly;
+            }));
+        return builder.Build();
+    }
+
+    private async Task StopHostAsync()
+    {
+        if (host is null)
         {
-            throw new InvalidOperationException($"The database {database} could not be created: {created.Stderr}");
+            return;
+        }
+
+        await host.StopAsync();
+        host.Dispose();
+        host = null;
+        NpgsqlConnection.ClearAllPools();
+    }
+
+    private async Task ExecuteAsync(string sql)
+    {
+        var executed = await container.ExecScriptAsync(sql);
+        if (executed.ExitCode != 0)
+        {
+            throw new InvalidOperationException($"'{sql}' failed: {executed.Stderr}");
         }
     }
 }

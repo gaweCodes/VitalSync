@@ -170,11 +170,14 @@ before it counts.**
   context together, never a single one. At its next start People removes every restored person
   that was erased since, and publishes the removal again, so every context erases its restored data
   again. No context keeps a list of erasures of its own.
-- **The key store** — `vitalsync-keys` is backed up on its own. It is not restored with the data,
-  because the keys of erased persons would come back with it. It is restored only when it is lost
-  itself; the erasures since its newest backup are then lost with it. Its master key is kept like
-  the other secrets; without it, no encrypted personal data can be read. The backup and restore
-  scripts do not treat it this way yet.
+- **The key store** — `vitalsync-keys` is backed up on its own, right after the data, into a
+  folder of its own that never lies in or around the folder of the data backups. A backup of it is
+  removed once it is older than 7 days, because a lost key store is noticed at once and only its
+  newest backup is ever needed. It is not restored with the data, because the keys of erased
+  persons would come back with it. It is restored only when it is lost itself, so a restore of it
+  refuses to replace a key store that still holds anything; the erasures since its newest backup
+  are then lost with it. Its master key is kept like the other secrets; without it, no encrypted
+  personal data can be read.
 - **The broker** — its volume is not backed up. Integration events leave a service through its
   outbox, which lives in that service's database, so the databases are what has to survive. This
   is to be confirmed once real messages flow.
