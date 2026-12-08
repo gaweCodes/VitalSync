@@ -302,8 +302,9 @@ timestamp in the folder name. The script is meant to run once a day.
 Right after the data, the key store `vitalsync-keys` is backed up the same way into a folder
 `vitalsync-keys-<timestamp>` below `-KeyDestination`, and those backups are removed after 7 days.
 `-KeyDestination` is required and must neither be the folder of `-Destination` nor lie in or around
-it, so the key store can never be restored together with the data. The script stops before backing
-up anything if the server has no key store.
+it, so the key store can never be restored together with the data. As long as the server has no key
+store yet, before People is deployed for the first time, the script backs up only the data and warns
+that the key store is missing.
 
 ```powershell
 .\tools\hosting\Backup-VitalSync.ps1 -Destination "$env:USERPROFILE\Documents\Backups\VitalSync" -KeyDestination "$env:USERPROFILE\Documents\Backups\VitalSync-Keys"

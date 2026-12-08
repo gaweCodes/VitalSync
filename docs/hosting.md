@@ -177,7 +177,8 @@ before it counts.**
   persons would come back with it. It is restored only when it is lost itself, so a restore of it
   refuses to replace a key store that still holds anything; the erasures since its newest backup
   are then lost with it. Its master key is kept like the other secrets; without it, no encrypted
-  personal data can be read.
+  personal data can be read. Before People is deployed for the first time there is no key store
+  yet, and only the data is backed up.
 - **The broker** — its volume is not backed up. Integration events leave a service through its
   outbox, which lives in that service's database, so the databases are what has to survive. This
   is to be confirmed once real messages flow.

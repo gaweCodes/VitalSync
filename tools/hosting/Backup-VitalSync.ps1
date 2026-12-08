@@ -13,8 +13,9 @@ Assert-SeparateDestinations -Destination $Destination -KeyDestination $KeyDestin
 $Project = Resolve-ComposeProject -Project $Project
 $postgres = Get-ServiceContainer -Project $Project -Service 'postgres'
 $all = Get-ApplicationDatabases -Container $postgres
-if ($all -notcontains $KeyStoreDatabase) {
-    throw "The PostgreSQL server of '$Project' holds no key store '$KeyStoreDatabase', so a backup of the data could not be read again. Nothing was backed up."
+$hasKeyStore = $all -contains $KeyStoreDatabase
+if (-not $hasKeyStore) {
+    Write-Warning "The PostgreSQL server of '$Project' holds no key store '$KeyStoreDatabase' yet. Only the data is backed up."
 }
 
 $databases = @($all | Where-Object { $_ -ne $KeyStoreDatabase })
@@ -23,10 +24,11 @@ if ($databases.Count -eq 0) {
 }
 
 $data = Save-Backup -Container $postgres -Project $Project -Databases $databases -Destination $Destination -Prefix 'vitalsync'
-$keys = Save-Backup -Container $postgres -Project $Project -Databases @($KeyStoreDatabase) -Destination $KeyDestination -Prefix $KeyStoreDatabase
-
 Remove-ExpiredBackups -Destination $Destination -Prefix 'vitalsync' -RetentionDays 30
-Remove-ExpiredBackups -Destination $KeyDestination -Prefix $KeyStoreDatabase -RetentionDays 7
-
 Write-Host "Backed up $($databases.Count) databases to $data"
-Write-Host "Backed up the key store to $keys"
+
+if ($hasKeyStore) {
+    $keys = Save-Backup -Container $postgres -Project $Project -Databases @($KeyStoreDatabase) -Destination $KeyDestination -Prefix $KeyStoreDatabase
+    Remove-ExpiredBackups -Destination $KeyDestination -Prefix $KeyStoreDatabase -RetentionDays 7
+    Write-Host "Backed up the key store to $keys"
+}
