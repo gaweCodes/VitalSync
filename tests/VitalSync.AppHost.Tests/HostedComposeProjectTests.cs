@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using static VitalSync.AppHost.Tests.ComposeNode;
 
@@ -12,7 +13,7 @@ public class HostedComposeProjectTests(PublishedComposeProject compose) : IClass
         ["people-migration-service", "nutrition-migration-service", "fitness-migration-service", "health-analytics-migration-service"];
 
     public static TheoryData<string> LongRunningServices =>
-        [.. HostedProjects, "messaging", "postgres", "pgadmin"];
+        [.. HostedProjects, "messaging", "postgres", "pgadmin", "openbao"];
 
     public static TheoryData<string> HostedProjectNames => [.. HostedProjects];
 
@@ -78,14 +79,26 @@ public class HostedComposeProjectTests(PublishedComposeProject compose) : IClass
         var environment = Section(compose.Service(name), "environment");
 
         Assert.Equal("true", Scalar(environment, "ServiceDiscovery__AllowPlainHttp"));
-        Assert.DoesNotContain(environment.Values.OfType<string>(), value => value.StartsWith("https://", StringComparison.Ordinal));
+        Assert.DoesNotContain(
+            environment.Where(variable => (string)variable.Key != "OpenBao__Address").Select(variable => variable.Value).OfType<string>(),
+            value => value.StartsWith("https://", StringComparison.Ordinal));
     }
 
     [Fact]
     public void Volumes_HaveStableNames()
     {
         Assert.Equal(
-            ["vitalsync-messaging-data", "vitalsync-pgadmin-data", "vitalsync-postgres-data", "vitalsync-web-keys"],
+        [
+            "vitalsync-messaging-data",
+            "vitalsync-openbao-audit",
+            "vitalsync-openbao-ca",
+            "vitalsync-openbao-data",
+            "vitalsync-openbao-seal",
+            "vitalsync-openbao-tls",
+            "vitalsync-pgadmin-data",
+            "vitalsync-postgres-data",
+            "vitalsync-web-keys",
+        ],
             compose.VolumeNames.Order(StringComparer.Ordinal));
     }
 
@@ -138,11 +151,14 @@ public class HostedComposeProjectTests(PublishedComposeProject compose) : IClass
     }
 
     [Fact]
-    public void PeopleService_TakesTheMasterKeyAndThePseudonymSecretsFromParameters()
+    public void PeopleService_TakesItsOpenBaoLoginAndThePseudonymSecretsFromParameters()
     {
         var environment = Section(compose.Service("people-service"), "environment");
 
-        Assert.Equal("${VITALSYNC_KEYS_MASTER_KEY}", Scalar(environment, "KeyStore__MasterKey"));
+        Assert.Equal("https://openbao:8200", Scalar(environment, "OpenBao__Address"));
+        Assert.Equal("vitalsync-people", Scalar(environment, "OpenBao__KeyName"));
+        Assert.Equal("${PEOPLE_SERVICE_OPENBAO_ROLE_ID}", Scalar(environment, "OpenBao__RoleId"));
+        Assert.Equal("${PEOPLE_SERVICE_OPENBAO_SECRET_ID}", Scalar(environment, "OpenBao__SecretId"));
         Assert.Equal("${PEOPLE_PSEUDONYM_SECRET_VERSION}", Scalar(environment, "Pseudonyms__CurrentSecretVersion"));
         Assert.Equal("${PEOPLE_PSEUDONYM_SECRET_1}", Scalar(environment, "Pseudonyms__Secrets__1"));
     }
@@ -160,14 +176,115 @@ public class HostedComposeProjectTests(PublishedComposeProject compose) : IClass
     }
 
     [Fact]
-    public void MasterKeyAndPseudonymSecrets_ReachOnlyThePeopleService()
+    public void OpenBaoLoginAndPseudonymSecrets_ReachOnlyThePeopleService()
     {
         var reaching = compose.Services
             .Where(service => Section(service.Value, "environment").Keys.Cast<string>()
-                .Any(key => key.StartsWith("KeyStore__", StringComparison.Ordinal) || key.StartsWith("Pseudonyms__", StringComparison.Ordinal)))
+                .Any(key => key.StartsWith("OpenBao__", StringComparison.Ordinal) || key.StartsWith("Pseudonyms__", StringComparison.Ordinal)))
             .Select(service => service.Key);
 
         Assert.Equal(["people-service"], reaching);
+    }
+
+    [Fact]
+    public void HostedSystem_HasNoStaticMasterKey()
+    {
+        Assert.DoesNotContain(
+            compose.Services.Values.SelectMany(service => Section(service, "environment").Keys.Cast<string>()),
+            key => key.StartsWith("KeyStore__", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void OpenBaoNetwork_IsInternalWithAFixedSubnetAndJoinedOnlyByOpenBaoAndThePeopleService()
+    {
+        var network = compose.Networks["vitalsync-openbao"];
+        Assert.Equal("true", Scalar(network, "internal"));
+        var addresses = Assert.Single(Mappings(Section(network, "ipam"), "config"));
+        Assert.Equal("10.48.0.0/28", Scalar(addresses, "subnet"));
+
+        var joining = compose.Services
+            .Where(service => Sequence(service.Value, "networks").Contains("vitalsync-openbao"))
+            .Select(service => service.Key)
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(["openbao", "people-service"], joining);
+        Assert.Equal(["vitalsync-openbao"], Sequence(compose.Service("openbao"), "networks"));
+    }
+
+    [Fact]
+    public void PeopleService_StartsOnlyOnceOpenBaoIsHealthy()
+    {
+        var dependency = Section(Section(compose.Service("people-service"), "depends_on"), "openbao");
+
+        Assert.Equal("service_healthy", Scalar(dependency, "condition"));
+    }
+
+    [Fact]
+    public void OpenBao_ReportsItsHealthAndLimitsItsContainerLog()
+    {
+        var service = compose.Service("openbao");
+
+        Assert.Equal(["CMD", "bao", "status"], Sequence(Section(service, "healthcheck"), "test"));
+        var logging = Section(service, "logging");
+        Assert.Equal("json-file", Scalar(logging, "driver"));
+        Assert.Equal("10m", Scalar(Section(logging, "options"), "max-size"));
+        Assert.Equal("5", Scalar(Section(logging, "options"), "max-file"));
+    }
+
+    [Fact]
+    public void OpenBao_RunsAsAServerAndPublishesNoPort()
+    {
+        var service = compose.Service("openbao");
+
+        Assert.Equal(["server"], Sequence(service, "command"));
+        Assert.Empty(Sequence(service, "ports"));
+    }
+
+    [Fact]
+    public void OpenBao_IsReachableOnlyOverTls13AndUnsealsWithTheStaticKey()
+    {
+        using var configuration = OpenBaoConfiguration();
+        var root = configuration.RootElement;
+
+        var listener = Assert.Single(root.GetProperty("listener").EnumerateArray()).GetProperty("tcp");
+        Assert.Equal("tls13", listener.GetProperty("tls_min_version").GetString());
+        Assert.False(listener.TryGetProperty("tls_disable", out _));
+        Assert.Equal("file:///openbao/seal/seal-1.key", root.GetProperty("seal").GetProperty("static").GetProperty("current_key").GetString());
+        Assert.Equal("/openbao/file", root.GetProperty("storage").GetProperty("raft").GetProperty("path").GetString());
+    }
+
+    [Fact]
+    public void OpenBao_AuditsToItsVolumeAndToTheContainerLog()
+    {
+        using var configuration = OpenBaoConfiguration();
+
+        var paths = configuration.RootElement.GetProperty("audit").EnumerateArray()
+            .SelectMany(device => device.GetProperty("file").EnumerateObject())
+            .Select(device => device.Value.GetProperty("options").GetProperty("file_path").GetString())
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(["/openbao/logs/audit.log", "stdout"], paths);
+    }
+
+    [Fact]
+    public void OpenBaoServerKey_IsMountedOnlyIntoOpenBao()
+    {
+        var mounting = compose.Services
+            .Where(service => Mappings(service.Value, "volumes").Any(volume => Scalar(volume, "source") is "vitalsync-openbao-tls" or "vitalsync-openbao-seal"))
+            .Select(service => service.Key);
+
+        Assert.Equal(["openbao"], mounting);
+    }
+
+    [Fact]
+    public void PeopleService_TrustsOpenBaosCertificateAuthorityReadOnly()
+    {
+        var service = compose.Service("people-service");
+        var volume = Assert.Single(Mappings(service, "volumes"));
+
+        Assert.Equal("vitalsync-openbao-ca", Scalar(volume, "source"));
+        Assert.Equal("true", Scalar(volume, "read_only"));
+        Assert.Equal($"{Scalar(volume, "target")}/ca.crt", Scalar(Section(service, "environment"), "SSL_CERT_FILE"));
     }
 
     [Fact]
@@ -180,6 +297,7 @@ public class HostedComposeProjectTests(PublishedComposeProject compose) : IClass
     [InlineData("postgres", "docker.io/library/postgres:18.3")]
     [InlineData("messaging", "docker.io/library/rabbitmq:4.3-management")]
     [InlineData("pgadmin", "docker.io/dpage/pgadmin4:9.15.0")]
+    [InlineData("openbao", "docker.io/openbao/openbao:2.7.3")]
     public void Infrastructure_RunsItsImageAtAFixedVersion(string name, string image)
     {
         Assert.Equal(image, Scalar(compose.Service(name), "image"));
@@ -192,6 +310,9 @@ public class HostedComposeProjectTests(PublishedComposeProject compose) : IClass
 
         Assert.Equal("true", Scalar(environment, "ASPNETCORE_FORWARDEDHEADERS_ENABLED"));
     }
+
+    private JsonDocument OpenBaoConfiguration() =>
+        JsonDocument.Parse(Scalar(Section(compose.Service("openbao"), "environment"), "BAO_LOCAL_CONFIG") ?? "{}");
 
     private static string RepositoryRoot()
     {

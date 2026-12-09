@@ -5,6 +5,7 @@ using GaWeCodes.Thessera;
 using GaWeCodes.Thessera.Application.Cqrs;
 using GaWeCodes.Thessera.Application.Results;
 using GaWeCodes.Thessera.Core.DependencyInjection;
+using GaWeCodes.Thessera.Gdpr;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -196,7 +197,8 @@ public sealed class PeopleService : IAsyncLifetime
 
     private IHost BuildHost()
     {
-        var builder = Host.CreateApplicationBuilder();
+        var builder = Host.CreateApplicationBuilder(
+            new HostApplicationBuilderSettings { EnvironmentName = Environments.Development });
         builder.Services.AddPeopleInfrastructure(ConnectionStringFor("people-read"));
         builder.AddThessera(options => options
             .AddHandlersFrom(typeof(RemovePersonCommand).Assembly)
@@ -207,7 +209,7 @@ public sealed class PeopleService : IAsyncLifetime
             .UseWolverineMessaging(BrokerUri, ExchangeName, "people")
             .UseGdpr(
                 ConnectionStringFor("vitalsync-keys"),
-                masterKey,
+                services => new DevelopmentMasterKey(masterKey, services.GetRequiredService<IHostEnvironment>()),
                 TimeSpan.FromDays(30),
                 subjectId => new RemovePersonCommand(new PersonId(Guid.Parse(subjectId, CultureInfo.InvariantCulture))))
             .UseKeyedPseudonyms(1, new Dictionary<int, string> { [1] = pseudonymSecret })

@@ -40,6 +40,7 @@ public sealed record PersonState(
         {
             Pseudonyms = Pseudonyms.Where(pseudonym => pseudonym != removed.Pseudonym).ToList(),
         },
+        PersonRemoved => this,
         _ => this,
     };
 }

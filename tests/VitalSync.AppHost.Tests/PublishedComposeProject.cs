@@ -15,6 +15,9 @@ public sealed class PublishedComposeProject : IAsyncLifetime
 
     public IReadOnlyCollection<string> VolumeNames => [.. Volumes.Keys];
 
+    public IReadOnlyDictionary<string, Dictionary<object, object>> Networks { get; private set; } =
+        new Dictionary<string, Dictionary<object, object>>();
+
     public async ValueTask InitializeAsync()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
@@ -33,6 +36,8 @@ public sealed class PublishedComposeProject : IAsyncLifetime
             .ToDictionary(service => (string)service.Key, service => (Dictionary<object, object>)service.Value);
         Volumes = ComposeNode.Section(document, "volumes")
             .ToDictionary(volume => (string)volume.Key, volume => volume.Value as Dictionary<object, object> ?? []);
+        Networks = ComposeNode.Section(document, "networks")
+            .ToDictionary(network => (string)network.Key, network => network.Value as Dictionary<object, object> ?? []);
     }
 
     public ValueTask DisposeAsync()

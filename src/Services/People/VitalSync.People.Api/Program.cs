@@ -1,6 +1,8 @@
 using System.Globalization;
 using GaWeCodes.Thessera;
 using GaWeCodes.Thessera.Core.DependencyInjection;
+using GaWeCodes.Thessera.Gdpr;
+using GaWeCodes.Thessera.Gdpr.OpenBao;
 using VitalSync.People.Application.Persons.Commands.RemovePerson;
 using VitalSync.People.Domain.Measurements;
 using VitalSync.People.Domain.Persons;
@@ -19,7 +21,7 @@ var writeConnectionString = Required(builder.Configuration, "ConnectionStrings:p
 var readConnectionString = Required(builder.Configuration, "ConnectionStrings:people-read");
 var keyStoreConnectionString = Required(builder.Configuration, "ConnectionStrings:vitalsync-keys");
 var messagingUri = new Uri(Required(builder.Configuration, "ConnectionStrings:messaging"));
-var masterKey = Required(builder.Configuration, "KeyStore:MasterKey");
+var masterKey = MasterKey(builder);
 var currentPseudonymSecretVersion = int.Parse(
     Required(builder.Configuration, "Pseudonyms:CurrentSecretVersion"),
     CultureInfo.InvariantCulture);
@@ -52,6 +54,26 @@ app.MapGet("/", () => "VitalSync People service is running.");
 
 app.MapDefaultEndpoints();
 await app.RunAsync().ConfigureAwait(false);
+
+static Func<IServiceProvider, IMasterKey> MasterKey(WebApplicationBuilder builder)
+{
+    if (builder.Environment.IsDevelopment())
+    {
+        var developmentMasterKey = Required(builder.Configuration, "KeyStore:DevelopmentMasterKey");
+        return services => new DevelopmentMasterKey(
+            developmentMasterKey,
+            services.GetRequiredService<IHostEnvironment>());
+    }
+
+    var openBao = new OpenBaoTransitOptions
+    {
+        Address = new Uri(Required(builder.Configuration, "OpenBao:Address")),
+        KeyName = Required(builder.Configuration, "OpenBao:KeyName"),
+        RoleId = Required(builder.Configuration, "OpenBao:RoleId"),
+        SecretId = Required(builder.Configuration, "OpenBao:SecretId"),
+    };
+    return _ => new OpenBaoTransitMasterKey(openBao);
+}
 
 static string Required(IConfiguration configuration, string key) =>
     configuration[key] is { Length: > 0 } value

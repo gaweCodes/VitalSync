@@ -17,6 +17,13 @@ builder.AddDockerComposeEnvironment("vitalsync")
     {
         BindToLoopback(file.Services["vitalsync-dashboard"], "18888:18888");
         file.AddVolume(new Volume { Name = WebKeysVolume });
+        file.AddNetwork(new Network
+        {
+            Name = OpenBaoNetwork,
+            Driver = "bridge",
+            Internal = true,
+            Ipam = new Ipam { Config = [new Dictionary<string, string> { ["subnet"] = OpenBaoSubnet }] },
+        });
 
         foreach (var volume in file.Volumes.Values)
         {
@@ -49,7 +56,6 @@ if (!isPublishMode)
 }
 
 var keyStore = postgres.AddDatabase("vitalsync-keys", "vitalsync-keys");
-var keyStoreMasterKey = builder.AddParameter("vitalsync-keys-master-key", secret: true);
 
 var peoplePseudonymSecretVersion = builder.AddParameter("people-pseudonym-secret-version", secret: true);
 var peoplePseudonymSecret1 = builder.AddParameter("people-pseudonym-secret-1", secret: true);
@@ -99,7 +105,6 @@ var peopleService = AsHostedService(builder.AddDotnetProject("people-service", "
     .WaitFor(peopleWrite)
     .WithReference(keyStore)
     .WaitFor(keyStore)
-    .WithEnvironment("KeyStore__MasterKey", keyStoreMasterKey)
     .WithEnvironment("Pseudonyms__CurrentSecretVersion", peoplePseudonymSecretVersion)
     .WithEnvironment("Pseudonyms__Secrets__1", peoplePseudonymSecret1)
     .WithReference(messaging)
@@ -177,6 +182,57 @@ if (isPublishMode)
             service.Restart = "unless-stopped";
             BindToLoopback(service, "5050:80");
         });
+
+    var openBao = builder.AddContainer("openbao", "openbao/openbao", "2.7.3")
+        .WithImageRegistry("docker.io")
+        .WithArgs("server")
+        .WithEnvironment("BAO_LOCAL_CONFIG", OpenBaoConfiguration)
+        .WithEnvironment("BAO_ADDR", "https://127.0.0.1:8200")
+        .WithEnvironment("BAO_CACERT", $"{OpenBaoCaDirectory}/ca.crt")
+        .WithVolume(OpenBaoDataVolume, "/openbao/file")
+        .WithVolume(OpenBaoAuditVolume, "/openbao/logs")
+        .WithVolume(OpenBaoSealVolume, "/openbao/seal", isReadOnly: true)
+        .WithVolume(OpenBaoTlsVolume, "/openbao/tls", isReadOnly: true)
+        .WithVolume(OpenBaoCaVolume, OpenBaoCaDirectory, isReadOnly: true)
+        .PublishAsDockerComposeService((_, service) =>
+        {
+            service.Restart = "unless-stopped";
+            service.Networks = [OpenBaoNetwork];
+            service.Healthcheck = new Healthcheck
+            {
+                Test = ["CMD", "bao", "status"],
+                Interval = "10s",
+                Timeout = "5s",
+                Retries = 3,
+                StartPeriod = "30s",
+            };
+            service.Logging = new Logging
+            {
+                Driver = "json-file",
+                Options = new Dictionary<string, string> { ["max-size"] = "10m", ["max-file"] = "5" },
+            };
+        });
+
+    var peopleServiceOpenBaoRoleId = builder.AddParameter("people-service-openbao-role-id", secret: true);
+    var peopleServiceOpenBaoSecretId = builder.AddParameter("people-service-openbao-secret-id", secret: true);
+
+    peopleService
+        .WithEnvironment("OpenBao__Address", "https://openbao:8200")
+        .WithEnvironment("OpenBao__KeyName", "vitalsync-people")
+        .WithEnvironment("OpenBao__RoleId", peopleServiceOpenBaoRoleId)
+        .WithEnvironment("OpenBao__SecretId", peopleServiceOpenBaoSecretId)
+        .WithEnvironment("SSL_CERT_FILE", $"{OpenBaoCaDirectory}/ca.crt")
+        .WaitFor(openBao)
+        .PublishAsDockerComposeService((_, service) =>
+        {
+            service.AddVolume(new Volume { Name = OpenBaoCaVolume, Type = "volume", Source = OpenBaoCaVolume, Target = OpenBaoCaDirectory, ReadOnly = true });
+            service.Networks.Add(OpenBaoNetwork);
+            service.DependsOn["openbao"] = new ServiceDependency { Condition = "service_healthy" };
+        });
+}
+else
+{
+    peopleService.WithEnvironment("KeyStore__DevelopmentMasterKey", builder.AddParameter("vitalsync-keys-master-key", secret: true));
 }
 
 await builder.Build().RunAsync().ConfigureAwait(false);
@@ -213,4 +269,68 @@ internal static partial class Program
     private const int ManagementPort = 8081;
     private const string WebKeysVolume = "vitalsync-web-keys";
     private const string PgAdminVolume = "vitalsync-pgadmin-data";
+    private const string OpenBaoDataVolume = "vitalsync-openbao-data";
+    private const string OpenBaoAuditVolume = "vitalsync-openbao-audit";
+    private const string OpenBaoSealVolume = "vitalsync-openbao-seal";
+    private const string OpenBaoTlsVolume = "vitalsync-openbao-tls";
+    private const string OpenBaoCaVolume = "vitalsync-openbao-ca";
+    private const string OpenBaoCaDirectory = "/etc/ssl/vitalsync-openbao";
+    private const string OpenBaoNetwork = "vitalsync-openbao";
+    private const string OpenBaoSubnet = "10.48.0.0/28";
+
+    private const string OpenBaoConfiguration = """
+        {
+          "api_addr": "https://openbao:8200",
+          "cluster_addr": "https://openbao:8201",
+          "storage": {
+            "raft": {
+              "path": "/openbao/file",
+              "node_id": "openbao"
+            }
+          },
+          "listener": [
+            {
+              "tcp": {
+                "address": "0.0.0.0:8200",
+                "tls_cert_file": "/openbao/tls/openbao.crt",
+                "tls_key_file": "/openbao/tls/openbao.key",
+                "tls_min_version": "tls13",
+                "tls_auto_reload": true
+              }
+            }
+          ],
+          "seal": {
+            "static": {
+              "current_key_id": "seal-1",
+              "current_key": "file:///openbao/seal/seal-1.key"
+            }
+          },
+          "audit": [
+            {
+              "file": {
+                "audit-file": {
+                  "description": "Every request and response, written to the audit volume and rotated daily.",
+                  "options": {
+                    "file_path": "/openbao/logs/audit.log",
+                    "elide_list_responses": "true",
+                    "hmac_accessor": "false"
+                  }
+                }
+              }
+            },
+            {
+              "file": {
+                "audit-stdout": {
+                  "description": "Every request and response, written to the container log.",
+                  "options": {
+                    "file_path": "stdout",
+                    "elide_list_responses": "true",
+                    "hmac_accessor": "false"
+                  }
+                }
+              }
+            }
+          ]
+        }
+        """;
 }

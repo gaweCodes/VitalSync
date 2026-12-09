@@ -13,6 +13,7 @@ public sealed record AuthenticatedIdentityState(AuthenticatedIdentityKey Id, Per
     {
         AuthenticatedIdentityMappedToNewPerson mapped => this with { Id = mapped.Pseudonym, PersonId = mapped.PersonId },
         AuthenticatedIdentityMappedToExistingPerson mapped => this with { Id = mapped.Pseudonym, PersonId = mapped.PersonId },
+        AuthenticatedIdentityRemoved => this,
         _ => this,
     };
 }

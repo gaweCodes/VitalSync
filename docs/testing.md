@@ -136,7 +136,8 @@ only approved when a field was added; anything else needs a successor event unde
 People's infrastructure tests start a host composed like the service itself, against a real
 PostgreSQL and a real RabbitMQ in containers. The broker is not replaced, because Thessera does not
 start a host that publishes integration events without a transport. Until the migrations exist, the
-test host creates its tables itself.
+test host creates its tables itself. The test host runs as a development host and encrypts the key
+store with a development master key; the path through OpenBao runs only in the hosted system.
 
 - **Read models** — every projection fills its view from the events, a removed person leaves no row
   behind, and a read model is rebuilt from the write side.
@@ -177,8 +178,10 @@ notice if one of them broke. A test therefore publishes the AppHost into a tempo
 reads the generated Compose project back. It asserts what the hosted system promises: which ports
 are published and that each is bound to the loopback address, which services restart, that no
 password is written into the file, and that every hosted project listens on its application and its
-management port. The test needs neither Docker nor a running container, so it runs with the fast
-tests.
+management port. For OpenBao it asserts that it publishes no port, shares its internal network only
+with People's service, runs with TLS, its seal and its audit logs as configured, and that People's
+service receives no master key, only the credentials of its OpenBao role. The test needs neither
+Docker nor a running container, so it runs with the fast tests.
 
 Creating a context's databases is tested against a real PostgreSQL in a container: missing
 databases are created, existing ones are left in place, and a name that needs quoting comes out

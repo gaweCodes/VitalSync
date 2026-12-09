@@ -170,6 +170,23 @@ Two consequences are worth knowing. Its composition entry point is called **exac
 And because it is a separate product, its internals are documented in its own repository — this
 documentation describes what VitalSync does with it, not how it works inside.
 
+## OpenBao
+
+**OpenBao holds the master key of the key store in the hosted system.** It is the open-source fork of
+HashiCorp Vault under the Linux Foundation, licensed under MPL 2.0, and runs as one more container on
+the hosting computer, so no key leaves the computer for a cloud service. Thessera brings the adapter
+for its transit engine, which encrypts and decrypts the keys of the key store without ever handing
+out the master key itself.
+
+It runs as a single node with its own Raft storage, speaks only TLS, and unseals itself on every
+start with a seal key on a volume of its own. Every request is written to an audit log. During
+development it is not started; the master key is a development secret instead.
+
+Its image is pinned to an exact version, like the other infrastructure images, so a restart never
+brings a different OpenBao. An update is made by hand: read the release notes for changes to storage
+and seal, take a backup that includes an OpenBao snapshot, then move the tag up and deploy. It is
+never moved down, because an older version need not read storage that a newer one has written.
+
 ## SkiaSharp
 
 **SkiaSharp processes uploaded profile pictures.** It is MIT-licensed and wraps Skia, the native

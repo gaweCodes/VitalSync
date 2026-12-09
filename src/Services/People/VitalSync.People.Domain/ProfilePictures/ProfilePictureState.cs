@@ -31,6 +31,7 @@ public sealed record ProfilePictureState(
             Format = uploaded.Format,
             Image = uploaded.Image.ToArray(),
         },
+        ProfilePictureDeleted => this,
         _ => this,
     };
 }

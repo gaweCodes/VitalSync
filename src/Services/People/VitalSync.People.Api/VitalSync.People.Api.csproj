@@ -3,6 +3,7 @@
   <ItemGroup>
     <PackageReference Include="GaWeCodes.Thessera.Analyzers" PrivateAssets="all" />
     <PackageReference Include="GaWeCodes.Thessera.Gdpr" />
+    <PackageReference Include="GaWeCodes.Thessera.Gdpr.OpenBao" />
     <PackageReference Include="GaWeCodes.Thessera.Messaging.RabbitMq" />
     <PackageReference Include="GaWeCodes.Thessera.Persistence.Marten" />
   </ItemGroup>

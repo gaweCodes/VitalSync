@@ -1,4 +1,5 @@
 using GaWeCodes.Thessera.Persistence.EfCore;
+using GaWeCodes.Thessera.Persistence.EfCore.StateStored;
 using Microsoft.EntityFrameworkCore;
 using VitalSync.People.Domain.Identities;
 using VitalSync.People.Domain.Persons;
@@ -25,6 +26,7 @@ public sealed class PeopleWriteDbContext(DbContextOptions<PeopleWriteDbContext> 
         modelBuilder.ApplyConfiguration(new AuthenticatedIdentityConfiguration());
         modelBuilder.ApplyConfiguration(new ProfilePictureConfiguration());
 
+        modelBuilder.MapThesseraProcessedCommands();
         modelBuilder.ApplyEntityKeyConversions();
     }
 }

@@ -53,6 +53,7 @@ public sealed record MeasurementHistoryState(
         {
             DailyActivityLevels = DailyActivityLevels.Remove(removed.Day),
         },
+        MeasurementHistoryRemoved => this,
         _ => this,
     };
 }

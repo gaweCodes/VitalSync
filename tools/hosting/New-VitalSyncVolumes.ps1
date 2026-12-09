@@ -6,6 +6,11 @@ Import-Module (Join-Path $PSScriptRoot 'VitalSyncHosting.psm1') -Force
 
 $volumes = @(
     'vitalsync-messaging-data'
+    'vitalsync-openbao-audit'
+    'vitalsync-openbao-ca'
+    'vitalsync-openbao-data'
+    'vitalsync-openbao-seal'
+    'vitalsync-openbao-tls'
     'vitalsync-pgadmin-data'
     'vitalsync-postgres-data'
     'vitalsync-web-keys'

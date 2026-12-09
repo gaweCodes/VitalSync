@@ -100,6 +100,14 @@ person that encrypts their personal data, as described in
 infrastructure, like the broker. People creates and deletes the keys in it; every other context only
 reads them, once it handles personal data that is encrypted.
 
+**The keys in the key store are themselves encrypted, and the key that does it never lies beside
+them.** In the hosted system the master key is a key of OpenBao's transit engine, which never leaves
+OpenBao; the key store holds only what OpenBao encrypted. A copy of `vitalsync-keys` is worthless on
+its own, and a context that reads or writes personal data needs OpenBao to be reachable when it
+starts. Without OpenBao, People does not start and no personal data can be read or written. During
+development there is no OpenBao, and the master key is a development secret on the developer's
+computer.
+
 Today all databases live on one shared PostgreSQL server. Moving a context's databases onto a
 dedicated server later is a supported, non-breaking migration: a connection-string change and a data
 move, touching no application code.
@@ -112,8 +120,12 @@ The system is composed and run by the .NET Aspire AppHost in `src/Aspire/VitalSy
 - **`postgres`** — the single relational engine, with pgAdmin and a data volume.
 - **`<context>-write` and `<context>-read`** — the database pair each context owns.
 - **`vitalsync-keys`** — the key store shared by every context, referenced by People's service and
-  its migration worker. The service also receives the key store's master key and the secrets for the
-  pseudonyms of authenticated identities as secret parameters.
+  its migration worker. The service also receives the secrets for the pseudonyms of authenticated
+  identities as secret parameters, and during development the key store's master key.
+- **`openbao`** — only in the hosted system: OpenBao, which holds the key store's master key. It
+  publishes no port and sits on an internal network of its own that only People's service joins.
+  People's service receives the credentials of its own OpenBao role as secret parameters and starts
+  only once OpenBao is healthy.
 - **`<context>-migration-service`** — the migration worker, which runs to completion before its
   service starts.
 - **`people-service`, `nutrition-service`, `fitness-service`, `health-analytics-service`** — the
