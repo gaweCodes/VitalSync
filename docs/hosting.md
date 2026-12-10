@@ -6,8 +6,9 @@ it.
 
 - **Where hosting goes next** — the later stages are described in the
   [Hosting roadmap](./hosting-roadmap.md).
-- **How to operate it** — setting up a computer and its pipeline runner, deploying, the addresses,
-  backups and moving to another computer are in the [operations guide](../tools/hosting/README.md).
+- **How to operate it** — setting up a computer and its pipeline runner, setting up OpenBao,
+  deploying, the addresses, backups and moving to another computer are in the
+  [operations guide](../tools/hosting/README.md).
 - **How the system is composed** — see [Architecture](./architecture.md#runtime-composition), and
   [Technologies](./technologies.md#net-aspire) for how the hosted composition differs from
   development.
@@ -70,16 +71,42 @@ GitHub, so this opens nothing on the computer.
   was stopped deliberately.
 - **The migration workers** — one per bounded context. Each runs once per deployment, creates its
   context's two databases if they are missing, and exits.
-- **The infrastructure** — PostgreSQL and RabbitMQ.
+- **The infrastructure** — PostgreSQL, RabbitMQ and OpenBao, which holds the master key of the key
+  store.
 - **The tools** — pgAdmin and the Aspire dashboard, each as a container of its own.
 
 Inside the container network the hosted projects speak plain HTTP. Each listens on an application
 port and on a separate management port for its health endpoints. The management port is never
 published, so the health endpoints answer only inside that network.
 
+### OpenBao
+
+**OpenBao keeps the master key of the key store, and the key never leaves it.** It is set up once
+per computer, before the first deployment, and from then on starts with the rest of the system.
+
+- **Unseals itself** — OpenBao starts sealed and opens its storage with a seal key that lies on a
+  volume of its own. It therefore comes back after a restart without the owner.
+- **Only TLS** — it speaks TLS 1.3 only, with a certificate from a CA of the system's own. The
+  certificate is valid for a year and renewed by hand; the CA's private key is kept only in the
+  password manager.
+- **A role for each client** — People's service, its migration worker and the backup each have an
+  AppRole of their own, allowed only what they need and only from their own addresses. None of
+  them may rotate or change the master key.
+- **No standing administrator** — the root token handed out at initialization is revoked once
+  OpenBao is set up. Whoever administers OpenBao later generates a new one for that task and revokes
+  it again. That takes two secrets together: the recovery key and the credentials of an AppRole
+  `vitalsync-admin`, which may do nothing but start that generation, only from inside OpenBao's
+  container. OpenBao no longer generates a root token from the recovery key alone.
+- **Audited** — every request and its answer is written twice: to a file on its audit volume,
+  rotated daily and kept for 30 days, and to the container's log, which Docker caps in size. Secret
+  values appear in both only as hashes.
+- **Rotated in place** — rotating the master key adds a version to it in OpenBao; the personal data
+  is never touched. The stored keys stay wrapped under the version they were wrapped with, which
+  keeps unwrapping them, until VitalSync re-wraps them under the newest one.
+
 ### Data
 
-The data lives on four Docker volumes with fixed names, which survive tearing the Compose project
+The data lives on nine Docker volumes with fixed names, which survive tearing the Compose project
 down and do not depend on the name `aspire deploy` gives the project:
 
 - **`vitalsync-postgres-data`** — every database of every bounded context.
@@ -87,6 +114,12 @@ down and do not depend on the name `aspire deploy` gives the project:
 - **`vitalsync-pgadmin-data`** — pgAdmin's settings and its server registration.
 - **`vitalsync-web-keys`** — the web frontend's Data Protection keys, so browser sessions survive a
   restart of its container.
+- **`vitalsync-openbao-data`** — OpenBao's storage, which holds the master key of the key store.
+- **`vitalsync-openbao-seal`** — the seal key with which OpenBao opens that storage.
+- **`vitalsync-openbao-tls`** — OpenBao's certificate and its private key.
+- **`vitalsync-openbao-ca`** — only the certificate of the CA that issued it, which People's service
+  trusts.
+- **`vitalsync-openbao-audit`** — OpenBao's audit log.
 
 ### Secrets
 
@@ -96,13 +129,23 @@ by the owner's Windows account, because every redeployment needs them, and the o
 a password manager as well. They are never committed and never copied into a backup.
 
 People's secret for the [pseudonyms of authenticated identities](./domains/people.md#authenticated-identity)
-is one of them. Losing it loses every person's sign-in, so it is kept as carefully as the master key
-of the key store. It is at least 32 random bytes, written in Base64, and never the master key
-itself. Each secret has a version number; replacing it adds a secret under the next version, which
-becomes current, and keeps the old one until the transition ends.
+is one of them. Losing it loses every person's sign-in, so it is kept as carefully as OpenBao's
+seal key. It is at least 32 random bytes, written in Base64, and used for nothing else. Each secret
+has a version number; replacing it adds a secret under the next version, which becomes current, and
+keeps the old one until the transition ends.
 
-The master key of the key store is another. It is 32 random bytes, written in Base64, and created
-once; losing it makes every encrypted personal field unreadable for good.
+The credentials of People's OpenBao role, its role id and its secret id, are two more. The master key
+of the key store is not among the parameters: it is created inside OpenBao and never handed out, so
+no parameter, backup or password manager holds it.
+
+OpenBao's own secrets are kept only in the password manager, never on the computer outside OpenBao's
+volumes: its seal key, the recovery key it hands out at initialization, the private key of its CA
+and the credentials of the AppRole `vitalsync-admin`. The seal key is the most precious of them.
+Together with a snapshot of OpenBao it is the master key, and without it no snapshot can be opened,
+so losing it together with OpenBao's storage makes every encrypted personal field unreadable for
+good. The credentials of the backup's AppRole are the one exception: the scheduled backup needs
+them, so they lie in a file on the computer, readable only by the owner's Windows account, and in
+the password manager.
 
 ## How the owner reaches it
 
@@ -137,6 +180,9 @@ stage; how each surface is reached in the later stages is described in the
   They are reachable only through Tailscale and each asks for a login of its own on top.
 - **Monitoring** — the dashboard only reads. It is reachable through Tailscale and asks for its
   login token.
+- **OpenBao** — it publishes no port and sits on an internal network of its own, which only
+  People's service shares with it. It is administered only from a shell inside its container, and
+  only with a token that is revoked again afterwards.
 - **Health endpoints** — the health, liveness and dead-letter endpoints stay on the internal
   management port.
 
@@ -176,13 +222,21 @@ before it counts.**
   newest backup is ever needed. It is not restored with the data, because the keys of erased
   persons would come back with it. It is restored only when it is lost itself, so a restore of it
   refuses to replace a key store that still holds anything; the erasures since its newest backup
-  are then lost with it. Its master key is kept like the other secrets; without it, no encrypted
-  personal data can be read. Before People is deployed for the first time there is no key store
-  yet, and only the data is backed up.
+  are then lost with it. Its master key stays in OpenBao, so a backup of the key store can be read
+  only together with one of OpenBao. Before People is deployed for the first time there is no key
+  store yet, and only the data is backed up.
+- **OpenBao** — right after the key store, a snapshot of OpenBao's storage is taken into a third
+  folder of its own, apart from both others, and removed once it is older than 7 days. The backup
+  signs in with an AppRole of its own, which may read only the snapshot and the configuration of
+  the master key. While OpenBao runs, no backup is taken without its snapshot. A snapshot is opened
+  only with the seal key, which is never kept beside it. A snapshot is checked in a throwaway
+  OpenBao, which opens it with the seal key and finds the master key in it, as hardened as it has to
+  be. It is restored into the running system only by hand, and only when OpenBao's storage is lost.
 - **The broker** — its volume is not backed up. Integration events leave a service through its
   outbox, which lives in that service's database, so the databases are what has to survive. This
   is to be confirmed once real messages flow.
-- **Schedule** — backups are meant to run once a day as a scheduled task on the computer.
+- **Schedule** — backups are meant to run once a day as a scheduled task on the computer, and so is
+  the rotation of OpenBao's audit log.
 
 ## Monitoring
 
@@ -212,6 +266,14 @@ the same major and minor version as the AppHost's Aspire packages.
   system, and the containers talk to each other only inside the container network.
 - **Volumes with fixed names** — the reason is described in
   [Technologies](./technologies.md#net-aspire).
+- **OpenBao on the same computer** — as a container in the same Compose project, it keeps the master
+  key out of every dump and backup of the key store, though not from whoever takes over the computer
+  itself.
+- **A seal key on a volume** — OpenBao unseals itself with a static seal key, so the system comes
+  back after a restart without the owner. Whoever can read the computer's volumes therefore holds
+  the master key as well; a snapshot on its own, as in a backup, does not.
+- **No swap** — the computer runs without swap, so nothing OpenBao holds in memory is written to
+  disk. OpenBao no longer locks its memory itself.
 - **No container registry** — the images are built where they run.
 - **A runner on the computer itself, for the deployment only** — GitHub's own machines could only
   deploy if the computer were reachable from the internet. A runner on the computer deploys without

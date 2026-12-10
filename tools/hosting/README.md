@@ -18,6 +18,23 @@ runner's checkout, as described under [First deployment](#first-deployment).
 - **Windows Update active hours** are set, so Windows asks before restarting instead of restarting
   on its own. Automatic sign-in stays off; after a restart the system comes back once the owner
   signs in.
+- **No swap**, so nothing OpenBao holds in memory is written to disk. Docker Desktop runs its
+  containers in WSL, whose swap is turned off in `%USERPROFILE%\.wslconfig`:
+
+```text
+[wsl2]
+swap=0
+```
+
+  Then stop WSL, start Docker Desktop again and check that the swap line shows `0`:
+
+```powershell
+wsl --shutdown
+```
+
+```powershell
+docker run --rm alpine:3.25 free
+```
 
 ### Tools
 
@@ -109,7 +126,8 @@ Set-Location C:\actions-runner\_work\VitalSync\VitalSync
 .\tools\hosting\New-VitalSyncVolumes.ps1
 ```
 
-3. Deploy. On the first run `aspire deploy` asks for the parameters of the hosted system and keeps
+3. Set up OpenBao, once per computer, as described under [Setting up OpenBao](#setting-up-openbao).
+4. Deploy. On the first run `aspire deploy` asks for the parameters of the hosted system and keeps
    them for every later run.
 
 ```powershell
@@ -121,11 +139,12 @@ The parameters:
 - **`hosted-postgres-password`** — the password of the PostgreSQL user `postgres`.
 - **`hosted-messaging-password`** — the password of the RabbitMQ user `guest`.
 - **`pgadmin-email`** and **`pgadmin-password`** — the login of pgAdmin.
-- **`vitalsync-keys-master-key`** — the master key of the key store: 32 random bytes in Base64.
-  Losing it makes every encrypted personal field unreadable for good.
+- **`people-service-openbao-role-id`** and **`people-service-openbao-secret-id`** — the credentials
+  of People's OpenBao role `people-service`, as [Setting up OpenBao](#setting-up-openbao) shows
+  them.
 - **`people-pseudonym-secret-version`** and **`people-pseudonym-secret-1`** — People's secret for
-  the pseudonyms of signed-in identities and its version: `1`, and 32 random bytes in Base64, never
-  the master key. Losing the secret loses every person's sign-in.
+  the pseudonyms of signed-in identities and its version: `1`, and 32 random bytes in Base64, used
+  for nothing else. Losing the secret loses every person's sign-in.
 
 The random values come from this command, run once for each of them:
 
@@ -137,15 +156,15 @@ Keep all of them in a password manager as well. `aspire deploy` stores them in p
 `src/Aspire/VitalSync.AppHost/aspire-output/.env.Production`, which Git ignores, and below
 `%USERPROFILE%\.aspire\deployments\`.
 
-4. Check that the containers run. The four migration workers have exited, which is expected; every
-   other container is `Up`. The Compose project defines no health checks, so Docker shows no health
-   state.
+5. Check that the containers run. The four migration workers have exited, which is expected; every
+   other container is `Up`. Only `openbao` has a health check and shows `healthy`; People's service
+   starts only once it is.
 
 ```powershell
 docker ps --format "table {{.Names}}\t{{.Status}}"
 ```
 
-5. Check the health endpoints from inside the container network, since the management port is not
+6. Check the health endpoints from inside the container network, since the management port is not
    published. The network is the one ending in `_aspire`.
 
 ```powershell
@@ -158,13 +177,306 @@ foreach ($service in 'web-frontend', 'backend-for-frontend', 'people-service', '
 
 Each answers `Healthy`.
 
-6. Start the pipeline once by hand and check that all of its jobs pass: `ci` and `changes` on
+7. Start the pipeline once by hand and check that all of its jobs pass: `ci` and `changes` on
    GitHub's machines, then `deploy` on this computer. From then on every push to `main` that changes
    more than Markdown deploys on its own.
 
 ```powershell
 gh workflow run deploy.yml --ref main
 ```
+
+## Setting up OpenBao
+
+OpenBao keeps the master key of the key store, as described in
+[Hosting](../../docs/hosting.md#openbao). It is set up once per computer, after the volumes are
+created and before the first deployment, in a Compose project of its own,
+`vitalsync-openbao-setup`, that is removed again afterwards. Its secrets appear on the screen once
+each; put every one into the password manager as it appears, and nowhere else. Everything runs in
+the runner's checkout, in one PowerShell window. When the system moves to another computer, OpenBao
+is not set up anew but carried over, as described under
+[Moving to another computer](#moving-to-another-computer).
+
+1. **The seal key** — 32 random bytes on `vitalsync-openbao-seal`, readable only by the image's user
+   `openbao`. The command stops if the volume holds a seal key already. It prints the new key in
+   Base64: keep it as OpenBao's seal key.
+
+```powershell
+docker run --rm -v vitalsync-openbao-seal:/seal alpine:3.25 sh -c 'test ! -e /seal/seal-1.key || { echo The seal key exists already. >&2; exit 1; }; head -c 32 /dev/urandom > /seal/seal-1.key && chown 100:1000 /seal/seal-1.key && chmod 0400 /seal/seal-1.key && base64 -w 0 /seal/seal-1.key'
+```
+
+2. **The CA** — its certificate goes onto `vitalsync-openbao-ca` and is valid for ten years. Its
+   private key never touches a volume: the command prints it in Base64; keep it as OpenBao's CA key.
+   The command stops if the volume holds a CA already.
+
+```powershell
+docker run --rm -v vitalsync-openbao-ca:/ca alpine:3.25 sh -c 'test ! -e /ca/ca.crt || { echo The CA exists already. >&2; exit 1; }; apk add -q --no-cache openssl && cd /tmp && openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out ca.key && openssl req -x509 -new -key ca.key -subj /CN=VitalSync-OpenBao-CA -days 3650 -addext keyUsage=critical,keyCertSign,cRLSign -out /ca/ca.crt && chmod 0444 /ca/ca.crt && base64 -w 0 ca.key && echo'
+```
+
+3. **OpenBao's certificate** — issued by the CA onto `vitalsync-openbao-tls`, for the names
+   `openbao` and `127.0.0.1`, and valid for a year. Copy the CA key from the password manager; the
+   command reads it from the clipboard without showing it. Clear the clipboard afterwards.
+
+```powershell
+Get-Clipboard | docker run --rm -i -v vitalsync-openbao-ca:/ca:ro -v vitalsync-openbao-tls:/tls alpine:3.25 sh -c 'apk add -q --no-cache openssl && cd /tmp && tr -d ''\r\n'' | base64 -d > ca.key && openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out openbao.key && openssl req -new -key openbao.key -subj /CN=openbao -addext subjectAltName=DNS:openbao,IP:127.0.0.1 -addext extendedKeyUsage=serverAuth -out openbao.csr && openssl x509 -req -in openbao.csr -CA /ca/ca.crt -CAkey ca.key -copy_extensions copyall -days 365 -out openbao.crt && install -o 100 -g 1000 -m 0400 openbao.key /tls/openbao.key.new && install -o 100 -g 1000 -m 0444 openbao.crt /tls/openbao.crt.new && mv -f /tls/openbao.key.new /tls/openbao.key && mv -f /tls/openbao.crt.new /tls/openbao.crt && openssl x509 -in /tls/openbao.crt -noout -enddate'
+```
+
+```powershell
+Set-Clipboard -Value $null
+```
+
+4. **OpenBao on its own** — publish the Compose project into a temporary folder and start only
+   OpenBao from it. The published `.env` leaves the image of every service empty, and Compose
+   refuses such a file even to start a single service, so the empty images get a placeholder that is
+   never pulled.
+
+```powershell
+$out = Join-Path $env:TEMP 'vitalsync-openbao-setup'
+```
+
+```powershell
+aspire publish --apphost src\Aspire\VitalSync.AppHost --output-path $out --non-interactive
+```
+
+```powershell
+(Get-Content "$out\.env") -replace '_IMAGE=$', '_IMAGE=unused' | Set-Content "$out\.env"
+```
+
+```powershell
+docker compose -p vitalsync-openbao-setup -f "$out\docker-compose.yaml" up -d openbao
+```
+
+5. **Initialize** — OpenBao prints a recovery key and an initial root token. Keep the recovery key.
+   The root token is needed only until the end of the setup, when it is revoked. OpenBao then
+   unseals itself; `bao status` shows `Initialized true` and `Sealed false`.
+
+```powershell
+docker compose -p vitalsync-openbao-setup exec openbao bao operator init -recovery-shares=1 -recovery-threshold=1
+```
+
+```powershell
+docker compose -p vitalsync-openbao-setup exec openbao bao status
+```
+
+6. **Configure** — open a shell in the container and sign in with the root token, which
+   `bao login` asks for. The commands from here to the end of this step run in that shell.
+
+```powershell
+docker compose -p vitalsync-openbao-setup exec openbao sh
+```
+
+```sh
+bao login
+```
+
+   The master key `vitalsync-people`. `bao read` shows it with `derived` true, and `exportable`,
+   `allow_plaintext_backup` and `deletion_allowed` false.
+
+```sh
+bao secrets enable transit
+bao write -f transit/keys/vitalsync-people type=aes256-gcm96 derived=true
+bao read transit/keys/vitalsync-people
+```
+
+   A policy for each role, allowing only what the role needs:
+
+```sh
+bao policy write people-service - <<'EOF'
+path "transit/datakey/plaintext/vitalsync-people" { capabilities = ["update"] }
+path "transit/decrypt/vitalsync-people" { capabilities = ["update"] }
+path "transit/rewrap/vitalsync-people" { capabilities = ["update"] }
+path "transit/keys/vitalsync-people" { capabilities = ["read"] }
+EOF
+```
+
+```sh
+bao policy write people-migration-service - <<'EOF'
+path "transit/decrypt/vitalsync-people" { capabilities = ["update"] }
+path "transit/keys/vitalsync-people" { capabilities = ["read"] }
+EOF
+```
+
+```sh
+bao policy write vitalsync-backup - <<'EOF'
+path "sys/storage/raft/snapshot" { capabilities = ["read"] }
+path "transit/keys/vitalsync-people" { capabilities = ["read"] }
+EOF
+```
+
+```sh
+bao policy write vitalsync-admin - <<'EOF'
+path "sys/generate-root-token/*" { capabilities = ["create", "read", "update", "delete"] }
+EOF
+```
+
+   The roles, each bound to the addresses it signs in from: People's service and its migration
+   worker from OpenBao's network, the backup and the administrator from inside OpenBao's container.
+
+```sh
+bao auth enable approle
+bao write auth/approle/role/people-service token_policies=people-service token_ttl=1h token_max_ttl=4h secret_id_bound_cidrs=10.48.0.0/28 token_bound_cidrs=10.48.0.0/28
+bao write auth/approle/role/people-migration-service token_policies=people-migration-service token_ttl=1h token_max_ttl=4h secret_id_bound_cidrs=10.48.0.0/28 token_bound_cidrs=10.48.0.0/28
+bao write auth/approle/role/vitalsync-backup token_policies=vitalsync-backup token_ttl=1h token_max_ttl=4h secret_id_bound_cidrs=127.0.0.1/32 token_bound_cidrs=127.0.0.1/32
+bao write auth/approle/role/vitalsync-admin token_policies=vitalsync-admin token_ttl=15m token_max_ttl=15m secret_id_bound_cidrs=127.0.0.1/32 token_bound_cidrs=127.0.0.1/32
+```
+
+   The credentials of each role. Keep every role id and secret id. People's are the parameters
+   `people-service-openbao-role-id` and `people-service-openbao-secret-id` of the first deployment.
+   Each run issues a further secret id, so run it once.
+
+```sh
+for role in people-service people-migration-service vitalsync-backup vitalsync-admin; do echo "$role"; echo "  role id:   $(bao read -field=role_id auth/approle/role/$role/role-id)"; echo "  secret id: $(bao write -f -field=secret_id auth/approle/role/$role/secret-id)"; done
+```
+
+   Check that both audit devices are on: `bao audit list` shows `audit-file/` and `audit-stdout/`.
+   Then revoke the root token and leave the shell.
+
+```sh
+bao audit list
+```
+
+```sh
+bao token revoke -self
+```
+
+```sh
+exit
+```
+
+7. **The backup's login** — a file with the credentials of `vitalsync-backup`, which the scheduled
+   backup reads and only the owner's Windows account may read. To replace it, delete it with the
+   command below, which first gives the file back its usual permissions, and create it again.
+
+```powershell
+New-Item -ItemType Directory -Force "$env:USERPROFILE\.vitalsync" | Out-Null
+```
+
+```powershell
+Set-Content "$env:USERPROFILE\.vitalsync\openbao-backup.json" '{"roleId": "<role id>", "secretId": "<secret id>"}'
+```
+
+```powershell
+icacls "$env:USERPROFILE\.vitalsync\openbao-backup.json" /inheritance:r /grant:r "${env:USERDOMAIN}\${env:USERNAME}:R"
+```
+
+```powershell
+icacls "$env:USERPROFILE\.vitalsync\openbao-backup.json" /reset; Remove-Item "$env:USERPROFILE\.vitalsync\openbao-backup.json"
+```
+
+8. **Removing the setup project** — it uses the same network addresses as the system, so it has to
+   be gone before the deployment. The volumes stay.
+
+```powershell
+docker compose -p vitalsync-openbao-setup down
+```
+
+```powershell
+Remove-Item -Recurse -Force $out
+```
+
+## Administering OpenBao
+
+Nobody holds a standing token for OpenBao. Every change after the setup needs a root token, which
+is generated for the task and revoked right after it. That takes the credentials of
+`vitalsync-admin` and the recovery key, both from the password manager. `<project>` is the Compose
+project, as `docker compose ls` shows it.
+
+### Getting a root token
+
+1. Open a shell in OpenBao's container. Everything up to the end of the task runs in it.
+
+```powershell
+docker compose -p <project> exec openbao sh
+```
+
+2. Sign in as `vitalsync-admin`. `read` takes its secret id without showing it, and `<role id>` is
+   its role id. The sign-in lasts 15 minutes.
+
+```sh
+read -rs SECRET_ID
+```
+
+```sh
+echo "$SECRET_ID" | bao write -field=token auth/approle/login role_id=<role id> secret_id=- | bao login -no-print -
+```
+
+```sh
+unset SECRET_ID
+```
+
+3. Start the generation. It shows a nonce and a one-time password, `OTP`.
+
+```sh
+bao operator generate-root -init
+```
+
+4. Hand over the recovery key, which it asks for. It shows the encoded token.
+
+```sh
+bao operator generate-root -nonce=<nonce>
+```
+
+5. Decode the token with the one-time password. That happens only in the shell, and the result is
+   the root token.
+
+```sh
+bao operator generate-root -decode=<encoded token> -otp=<otp>
+```
+
+6. Revoke the token of `vitalsync-admin`, then sign in with the root token, which `bao login` asks
+   for.
+
+```sh
+bao token revoke -self
+```
+
+```sh
+bao login
+```
+
+After the task, always revoke the root token and leave the shell:
+
+```sh
+bao token revoke -self
+```
+
+```sh
+exit
+```
+
+A generation that was started but not finished blocks the next one. Signed in as
+`vitalsync-admin`, `bao operator generate-root -cancel` ends it.
+
+### Rotating the master key
+
+With a root token, rotate the key and read it back:
+
+```sh
+bao write -f transit/keys/vitalsync-people/rotate
+```
+
+```sh
+bao read transit/keys/vitalsync-people
+```
+
+`latest_version` has gone up by one, and People wraps every new key under it from now on.
+`min_decryption_version` stays as it is and is never raised: VitalSync does not re-wrap the stored
+keys yet, so they keep needing the version they were wrapped with.
+
+Right after revoking the root token, take a [backup](#backup). A snapshot from before the rotation
+lacks the new version, so restoring it would leave every key wrapped since unreadable.
+
+### Renewing the certificate
+
+OpenBao's certificate is valid for a year and renewed before it runs out. This shows when it does:
+
+```powershell
+docker run --rm -v vitalsync-openbao-tls:/tls:ro alpine:3.25 sh -c 'apk add -q --no-cache openssl && openssl x509 -in /tls/openbao.crt -noout -enddate'
+```
+
+It is renewed with the command of step 3 under [Setting up OpenBao](#setting-up-openbao), with
+OpenBao's CA key in the clipboard, while the system runs. OpenBao picks up the new certificate
+within about a minute, without a restart, and no root token is needed. Its clients trust the CA,
+not the certificate, so nothing else changes.
 
 ## Tailscale Serve
 
@@ -306,8 +618,25 @@ it, so the key store can never be restored together with the data. As long as th
 store yet, before People is deployed for the first time, the script backs up only the data and warns
 that the key store is missing.
 
+Right after the key store, a snapshot of OpenBao's storage goes into a folder
+`vitalsync-openbao-<timestamp>` below `-OpenBaoDestination`, together with a `manifest.json`, and
+those backups are removed after 7 days. The script signs in as `vitalsync-backup` with the file
+named by `-OpenBaoLogin`, described under [Setting up OpenBao](#setting-up-openbao), and hands the
+secret id to OpenBao only through its input, never on a command line. `-OpenBaoDestination` and
+`-OpenBaoLogin` come together, and while OpenBao runs the script takes no backup without them. The
+three destinations each lie apart from the others. A snapshot is opened only with the seal key,
+which is never kept beside it.
+
 ```powershell
-.\tools\hosting\Backup-VitalSync.ps1 -Destination "$env:USERPROFILE\Documents\Backups\VitalSync" -KeyDestination "$env:USERPROFILE\Documents\Backups\VitalSync-Keys"
+.\tools\hosting\Backup-VitalSync.ps1 -Destination "$env:USERPROFILE\Documents\Backups\VitalSync" -KeyDestination "$env:USERPROFILE\Documents\Backups\VitalSync-Keys" -OpenBaoDestination "$env:USERPROFILE\Documents\Backups\VitalSync-OpenBao" -OpenBaoLogin "$env:USERPROFILE\.vitalsync\openbao-backup.json"
+```
+
+`Rotate-OpenBaoAuditLog.ps1` moves OpenBao's audit log aside under its timestamp, tells OpenBao to
+open a new one and removes rotated logs older than 30 days. It warns when OpenBao has written
+nothing since the last rotation. It is meant to run once a day as well.
+
+```powershell
+.\tools\hosting\Rotate-OpenBaoAuditLog.ps1
 ```
 
 ## Restore
@@ -350,6 +679,79 @@ this. The erasures since the newest backup of the key store are lost with it.
 .\tools\hosting\Restore-VitalSync.ps1 -KeyDestination "$env:USERPROFILE\Documents\Backups\VitalSync-Keys" -IntoRunningSystem
 ```
 
+With `-OpenBaoDestination` and `-OpenBaoLogin` it checks the newest snapshot of OpenBao below it, or
+the one named with `-OpenBaoBackup`. It starts a throwaway OpenBao with the seal key from
+`vitalsync-openbao-seal`, restores the snapshot into it, signs in as `vitalsync-backup` and checks
+that the master key is there and as hardened as it has to be. The running system is not touched.
+The script never restores OpenBao into the running system.
+
+```powershell
+.\tools\hosting\Restore-VitalSync.ps1 -OpenBaoDestination "$env:USERPROFILE\Documents\Backups\VitalSync-OpenBao" -OpenBaoLogin "$env:USERPROFILE\.vitalsync\openbao-backup.json"
+```
+
+### Restoring OpenBao
+
+OpenBao is restored by hand, and only when its storage is lost: OpenBao stays unhealthy and
+`bao status` shows `Initialized false`. Everything changed in OpenBao since the snapshot is lost,
+such as a rotation of the master key. The seal key on `vitalsync-openbao-seal` has to be the one the
+snapshot was taken with.
+
+1. If the storage is damaged rather than empty, stop OpenBao, empty its volume and start it again:
+
+```powershell
+docker compose -p <project> stop openbao
+```
+
+```powershell
+docker run --rm -v vitalsync-openbao-data:/data alpine:3.25 find /data -mindepth 1 -delete
+```
+
+```powershell
+docker compose -p <project> start openbao
+```
+
+2. Initialize the empty storage. The recovery key and root token it prints are thrown away with
+   the restore and are kept nowhere; the root token is needed only for step 4.
+
+```powershell
+docker compose -p <project> exec openbao bao operator init -recovery-shares=1 -recovery-threshold=1
+```
+
+3. Copy the snapshot into the container, from the newest backup of OpenBao:
+
+```powershell
+docker compose -p <project> cp <backup>\openbao.snap openbao:/tmp/openbao.snap
+```
+
+4. Restore it, signed in with the root token of step 2, which `bao login` asks for:
+
+```powershell
+docker compose -p <project> exec openbao sh
+```
+
+```sh
+bao login
+```
+
+```sh
+bao operator raft snapshot restore -force /tmp/openbao.snap
+```
+
+```sh
+exit
+```
+
+5. Remove the copy and restart People's service. OpenBao holds the master key, the roles and the
+   recovery key of the snapshot again, and the root token of step 2 is void.
+
+```powershell
+docker compose -p <project> exec -u root openbao rm /tmp/openbao.snap
+```
+
+```powershell
+docker compose -p <project> restart people-service
+```
+
 ## Moving to another computer
 
 The system is not tied to one computer. Moving it means preparing the new one, deploying there and
@@ -364,49 +766,100 @@ Stop-Service actions.runner.*
 
 2. Set up the new computer as described under [Setting up a computer](#setting-up-a-computer),
    signed in to the same tailnet and with a runner of its own.
-3. Deploy as described under [First deployment](#first-deployment). New passwords may be chosen,
-   since the old ones are kept only on the old computer. The master key of the key store and
-   People's pseudonym secrets are the exception: they are the old ones from the password manager,
-   or the restored personal data cannot be read and every person's sign-in is lost. The system
-   starts with empty databases.
-4. On the old computer, stop every service except PostgreSQL, because the backup reads from the
-   running database server. Then take a last backup there and stop the rest of the old system.
-   Nothing written afterwards is carried over.
+3. Carry OpenBao over from the newest snapshot of the old computer, instead of setting it up anew,
+   so that the master key and every role come along. From now on, the master key is not rotated on
+   the old computer. On the new one, in the runner's checkout:
+   - Create the volumes with `New-VitalSyncVolumes.ps1`.
+   - Put the old seal key back. Copy it from the password manager; the command reads it from the
+     clipboard, checks that it is 32 bytes and stops if the volume holds a seal key already. Clear
+     the clipboard afterwards with `Set-Clipboard -Value $null`.
+
+```powershell
+Get-Clipboard | docker run --rm -i -v vitalsync-openbao-seal:/seal alpine:3.25 sh -c 'test ! -e /seal/seal-1.key || { echo The seal key exists already. >&2; exit 1; }; tr -d ''\r\n'' | base64 -d > /tmp/seal.key && test $(wc -c < /tmp/seal.key) -eq 32 || { echo This is not a seal key. >&2; exit 1; }; install -o 100 -g 1000 -m 0400 /tmp/seal.key /seal/seal-1.key && echo The seal key is back.'
+```
+
+   - Create a new CA and certificate, with steps 2 and 3 under
+     [Setting up OpenBao](#setting-up-openbao). The new CA key replaces the old one in the password
+     manager.
+   - Start OpenBao on its own, with step 4 there.
+   - Restore the newest backup of OpenBao, copied from the old computer, into it, as under
+     [Restoring OpenBao](#restoring-openbao) from step 2 on, with `vitalsync-openbao-setup` as the
+     project and without restarting People's service.
+   - Create the backup's login with the old credentials of `vitalsync-backup` and remove the setup
+     project, with steps 7 and 8 there.
+4. Deploy as described under [First deployment](#first-deployment), without setting up OpenBao
+   again. New passwords may be chosen, since the old ones are kept only on the old computer.
+   People's pseudonym secrets and the credentials of its OpenBao role are the exception: they are
+   the old ones from the password manager, or every person's sign-in is lost and People cannot
+   reach its master key. The system starts with empty databases.
+5. On the old computer, stop every service except PostgreSQL and OpenBao, because the backup reads
+   from both. Then take a last backup there and stop the rest of the old system. Nothing written
+   afterwards is carried over.
 
 ```powershell
 docker compose -p <project> stop web-frontend backend-for-frontend people-service nutrition-service fitness-service health-analytics-service
 ```
 
 ```powershell
-.\tools\hosting\Backup-VitalSync.ps1 -Destination "$env:USERPROFILE\Documents\Backups\VitalSync" -KeyDestination "$env:USERPROFILE\Documents\Backups\VitalSync-Keys"
+.\tools\hosting\Backup-VitalSync.ps1 -Destination "$env:USERPROFILE\Documents\Backups\VitalSync" -KeyDestination "$env:USERPROFILE\Documents\Backups\VitalSync-Keys" -OpenBaoDestination "$env:USERPROFILE\Documents\Backups\VitalSync-OpenBao" -OpenBaoLogin "$env:USERPROFILE\.vitalsync\openbao-backup.json"
 ```
 
 ```powershell
 docker compose -p <project> stop
 ```
 
-5. Copy both backups to the new computer, check them together with `Restore-VitalSync.ps1`, passing
-   `-Destination` and `-KeyDestination`, then restore them with `-IntoRunningSystem`. The new
-   system's key store is still empty at this point, so it may be replaced.
-6. Remove the old computer from the tailnet, give the new one the old name so the addresses stay
+6. Copy the backups of the data and of the key store to the new computer, check them together with
+   `Restore-VitalSync.ps1`, passing `-Destination` and `-KeyDestination`, then restore them with
+   `-IntoRunningSystem`. The new system's key store is still empty at this point, so it may be
+   replaced.
+7. Remove the old computer from the tailnet, give the new one the old name so the addresses stay
    the same, and create the [Serve mappings](#tailscale-serve) again.
-7. [Check access](#checking-access) from outside and from the home network.
-8. Move the scheduled backup to the new computer.
-9. Only then remove the Compose project and the volumes on the old computer, and remove its runner
-   with the removal command shown under **Actions → Runners**.
+8. [Check access](#checking-access) from outside and from the home network.
+9. Move the scheduled backup and the rotation of OpenBao's audit log to the new computer.
+10. Only then remove the Compose project, the volumes and the backup's login, deleted as under
+    [Setting up OpenBao](#setting-up-openbao), on the old computer, and remove its runner with the
+    removal command shown under **Actions → Runners**.
 
-Only the databases are carried over. What is left behind is either recreated or not worth keeping:
+Only the databases and OpenBao's storage are carried over. What is left behind is either recreated
+or not worth keeping:
 
 - **Data Protection keys** — the web frontend creates new ones, so open browser sessions have to
   reload.
 - **Broker** — messages not yet delivered are lost. After a clean stop the queues are normally
   empty.
+- **OpenBao's audit log** — the new computer starts a new one. The old one goes with the old
+  computer's volumes.
 - **pgAdmin** — the server `postgres` is registered again.
 
 ## Troubleshooting
 
 - **`aspire deploy` stops because an external volume is missing** — run
   `New-VitalSyncVolumes.ps1`, then deploy again.
+- **`openbao` stays unhealthy and People's service does not start** — `bao status` and the log of
+  `openbao` show why. `Sealed true` and `failed to unseal core` in the log: the seal key on
+  `vitalsync-openbao-seal` is missing or not the one the storage was created with. Remove a wrong
+  key with
+  `docker run --rm -v vitalsync-openbao-seal:/seal alpine:3.25 rm -f /seal/seal-1.key`, put back
+  the one from the password manager with the command under
+  [Moving to another computer](#moving-to-another-computer), then
+  `docker compose -p <project> restart openbao`; it reads the key only when it starts.
+  `Initialized false`: the storage is lost; see
+  [Restoring OpenBao](#restoring-openbao). `bao status` fails because the certificate has expired:
+  [renew it](#renewing-the-certificate).
+
+```powershell
+docker compose -p <project> exec openbao bao status
+```
+
+```powershell
+docker compose -p <project> logs --tail 50 openbao
+```
+
+- **The backup refuses because OpenBao runs** — pass `-OpenBaoDestination` and `-OpenBaoLogin`, as
+  under [Backup](#backup).
+- **The deployment fails because a network's address range overlaps** — the project
+  `vitalsync-openbao-setup` still runs; remove it with
+  `docker compose -p vitalsync-openbao-setup down`.
 - **Nothing answers after a restart** — Docker starts only once the owner has signed in to Windows.
 - **The dashboard rejects the token** — the container has restarted since the token was read; read
   it from the log again.
