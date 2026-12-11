@@ -70,7 +70,8 @@ GitHub, so this opens nothing on the computer.
 - **The application** — the four services, the BFF and the web frontend. Each restarts unless it
   was stopped deliberately.
 - **The migration workers** — one per bounded context. Each runs once per deployment, creates its
-  context's two databases if they are missing, and exits.
+  context's two databases if they are missing, brings them to the current schema, and exits.
+  People's worker also provisions the broker's topology and reaches OpenBao with a role of its own.
 - **The infrastructure** — PostgreSQL, RabbitMQ and OpenBao, which holds the master key of the key
   store.
 - **The tools** — pgAdmin and the Aspire dashboard, each as a container of its own.
@@ -118,7 +119,7 @@ down and do not depend on the name `aspire deploy` gives the project:
 - **`vitalsync-openbao-seal`** — the seal key with which OpenBao opens that storage.
 - **`vitalsync-openbao-tls`** — OpenBao's certificate and its private key.
 - **`vitalsync-openbao-ca`** — only the certificate of the CA that issued it, which People's service
-  trusts.
+  and its migration worker trust.
 - **`vitalsync-openbao-audit`** — OpenBao's audit log.
 
 ### Secrets
@@ -134,7 +135,8 @@ seal key. It is at least 32 random bytes, written in Base64, and used for nothin
 has a version number; replacing it adds a secret under the next version, which becomes current, and
 keeps the old one until the transition ends.
 
-The credentials of People's OpenBao role, its role id and its secret id, are two more. The master key
+The credentials of People's two OpenBao roles, the role id and the secret id of its service and of
+its migration worker, are four more. The master key
 of the key store is not among the parameters: it is created inside OpenBao and never handed out, so
 no parameter, backup or password manager holds it.
 

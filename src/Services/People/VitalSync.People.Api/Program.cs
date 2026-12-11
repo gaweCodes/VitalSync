@@ -3,11 +3,7 @@ using GaWeCodes.Thessera;
 using GaWeCodes.Thessera.Core.DependencyInjection;
 using GaWeCodes.Thessera.Gdpr;
 using GaWeCodes.Thessera.Gdpr.OpenBao;
-using VitalSync.People.Application.Persons.Commands.RemovePerson;
-using VitalSync.People.Domain.Measurements;
-using VitalSync.People.Domain.Persons;
 using VitalSync.People.Infrastructure;
-using VitalSync.People.Infrastructure.Persistence;
 using VitalSync.ServiceDefaults;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -31,19 +27,15 @@ var pseudonymSecrets = builder.Configuration.GetSection("Pseudonyms:Secrets").Ge
         secret => Required(builder.Configuration, secret.Path));
 
 builder.Services.AddPeopleInfrastructure(readConnectionString);
+builder.Services.AddPeopleBackgroundWork();
 builder.AddThessera(options => options
-    .AddHandlersFrom(typeof(RemovePersonCommand).Assembly)
-    .AddHandlersFrom(typeof(PeopleWriteDbContext).Assembly)
-    .AddDomainEventsFrom(typeof(Person).Assembly)
-    .UseEfCoreStateStore<PeopleWriteDbContext>(writeConnectionString)
-    .UseMartenEventStore(writeConnectionString, typeof(MeasurementHistory))
-    .UseWolverineMessaging(messagingUri, VitalSyncMessaging.IntegrationEventExchangeName, "people")
-    .UseGdpr(
+    .ComposePeople(new PeopleCompositionSettings(
+        writeConnectionString,
         keyStoreConnectionString,
+        messagingUri,
+        VitalSyncMessaging.IntegrationEventExchangeName,
         masterKey,
-        TimeSpan.FromDays(30),
-        subjectId => new RemovePersonCommand(new PersonId(Guid.Parse(subjectId, CultureInfo.InvariantCulture))))
-    .UseKeyedPseudonyms(currentPseudonymSecretVersion, pseudonymSecrets)
+        new PseudonymSecrets(currentPseudonymSecretVersion, pseudonymSecrets)))
     .ProvisionInfrastructure(InfrastructureProvisioning.Never));
 
 builder.Services.AddProblemDetails();

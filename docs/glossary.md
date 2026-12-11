@@ -153,8 +153,9 @@ A shape of data built for a specific read, stored in the read database and updat
 
 ### Rebuild
 
-Discarding a read model and reconstructing it from the events, used when a projection changes or a
-read model is found to be wrong.
+Reconstructing a read model from the write side, used when a projection changes or a read model is
+found to be wrong. It is written beside the live read model and swapped in when complete, so reads
+never stop.
 
 ### Snapshotting
 
@@ -232,7 +233,8 @@ infrastructure, observable from the outside.
 ### Migration worker
 
 The short-lived process that creates a context's databases if they are missing, applies its schema
-migrations and then exits. Its service does not start before it has completed.
+migrations, provisions what the context's building blocks need and then exits. On request it also
+rebuilds the context's read models. Its service does not start before it has completed.
 
 ### Service defaults
 

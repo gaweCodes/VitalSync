@@ -1,4 +1,4 @@
-using GaWeCodes.Thessera.Persistence.EfCore.ReadModels;
+using GaWeCodes.Thessera.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
@@ -6,8 +6,10 @@ using VitalSync.People.Application.Persons.Queries.GetProfile;
 using VitalSync.People.Application.ProfilePictures.Commands.DeleteProfilePicture;
 using VitalSync.People.Application.ProfilePictures.Commands.UploadProfilePicture;
 using VitalSync.People.Application.ProfilePictures.Queries.GetProfilePicture;
+using VitalSync.People.Domain.Persons;
 using VitalSync.People.Domain.ProfilePictures;
 using VitalSync.People.Infrastructure.Persistence;
+using VitalSync.People.Infrastructure.ProfilePictures.ReadModels;
 
 namespace VitalSync.People.Infrastructure.Tests.ProfilePictures;
 
@@ -87,13 +89,36 @@ public sealed class ProfilePictureReadModelTests(PeopleService service)
             .Where(row => row.PersonId == personId.Value)
             .ExecuteDeleteAsync(TestContext.Current.CancellationToken));
 
-        await service.Services
-            .GetRequiredService<StateStoredReadModelRebuildRunner<PeopleWriteDbContext>>()
-            .RebuildWithoutDowntimeAsync<ProfilePicture, Domain.Persons.PersonId, ProfilePictureState>(TestContext.Current.CancellationToken);
+        await service.Services.RebuildPeopleReadModelsAsync(TestContext.Current.CancellationToken);
 
         var after = await service.SendAsync(new GetProfilePictureQuery(personId));
         Assert.True(after.IsSuccess);
         Assert.Equal(before.Version, after.Value.Version);
         Assert.Equal(before.Image.ToArray(), after.Value.Image.ToArray());
+    }
+
+    [Fact]
+    public async Task A_stale_deletion_keeps_a_newer_picture()
+    {
+        Assert.SkipWhen(service.SkipReason is not null, service.SkipReason ?? string.Empty);
+        var personId = PersonId.New();
+        await ProjectAsync(projection => projection.HandleAsync(
+            new ProfilePictureUploaded(personId, Guid.NewGuid(), ProfilePictureFormat.Png, new byte[] { 1, 2, 3 }),
+            TestMetadata.For<ProfilePicture>(personId, 3),
+            TestContext.Current.CancellationToken));
+
+        await ProjectAsync(projection => projection.HandleAsync(
+            new ProfilePictureDeleted(personId),
+            TestMetadata.For<ProfilePicture>(personId, 2),
+            TestContext.Current.CancellationToken));
+
+        Assert.True(await service.ReadAsync(context => context.ProfilePictures
+            .AnyAsync(row => row.PersonId == personId.Value, TestContext.Current.CancellationToken)));
+    }
+
+    private async Task ProjectAsync(Func<ProfilePictureProjection, Task> project)
+    {
+        using var scope = service.Services.CreateScope();
+        await project(new ProfilePictureProjection(scope.ServiceProvider.GetRequiredService<PeopleReadDbContext>()));
     }
 }

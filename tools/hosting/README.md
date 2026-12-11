@@ -142,6 +142,9 @@ The parameters:
 - **`people-service-openbao-role-id`** and **`people-service-openbao-secret-id`** — the credentials
   of People's OpenBao role `people-service`, as [Setting up OpenBao](#setting-up-openbao) shows
   them.
+- **`people-migration-service-openbao-role-id`** and **`people-migration-service-openbao-secret-id`**
+  — the credentials of the role `people-migration-service` of People's migration worker, from the
+  same place.
 - **`people-pseudonym-secret-version`** and **`people-pseudonym-secret-1`** — People's secret for
   the pseudonyms of signed-in identities and its version: `1`, and 32 random bytes in Base64, used
   for nothing else. Losing the secret loses every person's sign-in.
@@ -319,8 +322,10 @@ bao write auth/approle/role/vitalsync-backup token_policies=vitalsync-backup tok
 bao write auth/approle/role/vitalsync-admin token_policies=vitalsync-admin token_ttl=15m token_max_ttl=15m secret_id_bound_cidrs=127.0.0.1/32 token_bound_cidrs=127.0.0.1/32
 ```
 
-   The credentials of each role. Keep every role id and secret id. People's are the parameters
-   `people-service-openbao-role-id` and `people-service-openbao-secret-id` of the first deployment.
+   The credentials of each role. Keep every role id and secret id. Those of `people-service` and
+   `people-migration-service` are the parameters `people-service-openbao-role-id`,
+   `people-service-openbao-secret-id`, `people-migration-service-openbao-role-id` and
+   `people-migration-service-openbao-secret-id` of the first deployment.
    Each run issues a further secret id, so run it once.
 
 ```sh
@@ -587,6 +592,19 @@ A change that adds a parameter cannot be deployed by the pipeline: it runs `aspi
 --non-interactive`, which stops at a parameter it does not know. Deploy that change once by hand as
 above; `aspire deploy` asks for the new parameter and keeps it, and the pipeline deploys every later
 change again.
+
+## Rebuilding People's read models
+
+When a change to People's projections needs its read models written again, run People's migration
+worker once more, with the request to rebuild. People's service keeps running and answering
+meanwhile; the read models are swapped in once they are complete.
+
+```powershell
+docker compose -p <project> run --rm --no-deps -e People__RebuildReadModels=true people-migration-service
+```
+
+The command ends with the worker; exit code `0` means the rebuild is in place. A rebuild that fails
+leaves the old read models serving, and can simply be run again.
 
 ## Stopping and starting
 

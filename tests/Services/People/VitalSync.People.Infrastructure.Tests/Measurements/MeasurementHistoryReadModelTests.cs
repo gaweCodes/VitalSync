@@ -1,4 +1,3 @@
-using GaWeCodes.Thessera.Persistence.Marten.ReadModels;
 using GaWeCodes.Thessera.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -109,9 +108,7 @@ public sealed class MeasurementHistoryReadModelTests(PeopleService service)
             .Where(row => row.PersonId == personId.Value && row.Kind == MeasurementKind.BodyWeight)
             .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Value, 99.9m), Token));
 
-        await service.Services
-            .GetRequiredService<EventSourcedReadModelRebuildRunner>()
-            .RebuildWithoutDowntimeAsync<MeasurementHistory, PersonId>(Token);
+        await service.Services.RebuildPeopleReadModelsAsync(Token);
 
         var after = (await service.SendAsync(new GetMeasurementHistoryQuery(personId))).Value;
         Assert.Equal(before.BodyWeights, after.BodyWeights);

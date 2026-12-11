@@ -181,7 +181,15 @@ its read model shows, such as when a value was recorded, even where its own deci
 it. A rebuild writes absolute values, never increments. A field that needs history belongs to an
 event-sourced aggregate.
 
-A rebuild is invoked explicitly, never automatically, and it publishes no integration events.
+A rebuild is invoked explicitly, never automatically, and it publishes no integration events. It
+runs **without downtime**: each read model is written into a shadow beside the live one, which keeps
+serving reads, and only a complete shadow is swapped in. Projections of the rebuilt aggregate that
+arrive meanwhile are held back and applied to the new read model afterwards, so it is briefly stale
+but never partial. The aggregate version every read model records is the watermark that lets a
+held-back projection the rebuild already contains be dropped. A rebuild that fails or is aborted
+discards the shadow and leaves the live read model as it was. A context's migration worker runs the
+rebuild of all its read models when it is started with the request to do so, while the service
+keeps running.
 
 The read side follows the same layering as the write side. A **query handler** lives in the
 application layer and reads through a **narrow interface per read model**, shaped for the queries it

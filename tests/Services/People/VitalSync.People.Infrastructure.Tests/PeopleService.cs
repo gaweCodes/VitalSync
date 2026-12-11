@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Security.Cryptography;
 using DotNet.Testcontainers.Builders;
 using GaWeCodes.Thessera;
@@ -7,8 +6,6 @@ using GaWeCodes.Thessera.Application.Results;
 using GaWeCodes.Thessera.Core.DependencyInjection;
 using GaWeCodes.Thessera.Gdpr;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
@@ -16,7 +13,6 @@ using Testcontainers.PostgreSql;
 using Testcontainers.RabbitMq;
 using VitalSync.People.Application.Identities.Commands.SignIn;
 using VitalSync.People.Application.Persons.Commands.RemovePerson;
-using VitalSync.People.Domain.Measurements;
 using VitalSync.People.Domain.Persons;
 using VitalSync.People.Infrastructure.Persistence;
 using Wolverine;
@@ -73,8 +69,8 @@ public sealed class PeopleService : IAsyncLifetime
 
         using (var scope = host.Services.CreateScope())
         {
-            await CreateTablesAsync(scope.ServiceProvider.GetRequiredService<PeopleWriteDbContext>());
-            await CreateTablesAsync(scope.ServiceProvider.GetRequiredService<PeopleReadDbContext>());
+            await scope.ServiceProvider.GetRequiredService<PeopleWriteDbContext>().Database.MigrateAsync(TestContext.Current.CancellationToken);
+            await scope.ServiceProvider.GetRequiredService<PeopleReadDbContext>().Database.MigrateAsync(TestContext.Current.CancellationToken);
         }
 
         await host.StartAsync();
@@ -189,9 +185,6 @@ public sealed class PeopleService : IAsyncLifetime
         return await command.ExecuteScalarAsync(TestContext.Current.CancellationToken);
     }
 
-    private static Task CreateTablesAsync(DbContext context) =>
-        context.GetService<IRelationalDatabaseCreator>().CreateTablesAsync(TestContext.Current.CancellationToken);
-
     private string ConnectionStringFor(string database) =>
         new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { Database = database }.ConnectionString;
 
@@ -200,19 +193,15 @@ public sealed class PeopleService : IAsyncLifetime
         var builder = Host.CreateApplicationBuilder(
             new HostApplicationBuilderSettings { EnvironmentName = Environments.Development });
         builder.Services.AddPeopleInfrastructure(ConnectionStringFor("people-read"));
+        builder.Services.AddPeopleBackgroundWork();
         builder.AddThessera(options => options
-            .AddHandlersFrom(typeof(RemovePersonCommand).Assembly)
-            .AddHandlersFrom(typeof(PeopleWriteDbContext).Assembly)
-            .AddDomainEventsFrom(typeof(Person).Assembly)
-            .UseEfCoreStateStore<PeopleWriteDbContext>(WriteConnectionString)
-            .UseMartenEventStore(WriteConnectionString, typeof(MeasurementHistory))
-            .UseWolverineMessaging(BrokerUri, ExchangeName, "people")
-            .UseGdpr(
+            .ComposePeople(new PeopleCompositionSettings(
+                WriteConnectionString,
                 ConnectionStringFor("vitalsync-keys"),
+                BrokerUri,
+                ExchangeName,
                 services => new DevelopmentMasterKey(masterKey, services.GetRequiredService<IHostEnvironment>()),
-                TimeSpan.FromDays(30),
-                subjectId => new RemovePersonCommand(new PersonId(Guid.Parse(subjectId, CultureInfo.InvariantCulture))))
-            .UseKeyedPseudonyms(1, new Dictionary<int, string> { [1] = pseudonymSecret })
+                new PseudonymSecrets(1, new Dictionary<int, string> { [1] = pseudonymSecret })))
             .ProvisionInfrastructure(InfrastructureProvisioning.AtStartup)
             .CustomizeWolverine(wolverine =>
             {

@@ -39,6 +39,9 @@ jobs:
       - name: Build
         run: dotnet build --configuration Release --no-restore
 
+      - name: Create the ASP.NET development certificate
+        run: dotnet dev-certs https
+
       - name: Test
         env:
           THESSERA_REQUIRE_CONTAINERS: "1"
@@ -67,9 +70,6 @@ jobs:
           name: test-results
           path: "TestResults/**"
           if-no-files-found: ignore
-
-      - name: Create the ASP.NET development certificate
-        run: dotnet dev-certs https
 
       - name: Start the samples AppHost
         env:

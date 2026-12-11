@@ -34,7 +34,9 @@ public class HostedComposeProjectTests(PublishedComposeProject compose) : IClass
     }
 
     [Theory]
-    [MemberData(nameof(MigrationWorkerNames))]
+    [InlineData("nutrition-migration-service")]
+    [InlineData("fitness-migration-service")]
+    [InlineData("health-analytics-migration-service")]
     public void MigrationWorker_NeedsOnlyTheDatabaseServer(string name)
     {
         var service = compose.Service(name);
@@ -43,6 +45,15 @@ public class HostedComposeProjectTests(PublishedComposeProject compose) : IClass
         Assert.DoesNotContain(
             Section(service, "environment").Keys.Cast<string>(),
             key => key.Contains("messaging", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void PeopleMigrationWorker_NeedsTheDatabaseServerTheBrokerAndAHealthyOpenBao()
+    {
+        var dependencies = Section(compose.Service("people-migration-service"), "depends_on");
+
+        Assert.Equal(["messaging", "openbao", "postgres"], dependencies.Keys.Cast<string>().Order(StringComparer.Ordinal));
+        Assert.Equal("service_healthy", Scalar(Section(dependencies, "openbao"), "condition"));
     }
 
     [Fact]
@@ -164,6 +175,17 @@ public class HostedComposeProjectTests(PublishedComposeProject compose) : IClass
     }
 
     [Fact]
+    public void PeopleMigrationWorker_TakesItsOwnOpenBaoLoginFromParameters()
+    {
+        var environment = Section(compose.Service("people-migration-service"), "environment");
+
+        Assert.Equal("https://openbao:8200", Scalar(environment, "OpenBao__Address"));
+        Assert.Equal("vitalsync-people", Scalar(environment, "OpenBao__KeyName"));
+        Assert.Equal("${PEOPLE_MIGRATION_SERVICE_OPENBAO_ROLE_ID}", Scalar(environment, "OpenBao__RoleId"));
+        Assert.Equal("${PEOPLE_MIGRATION_SERVICE_OPENBAO_SECRET_ID}", Scalar(environment, "OpenBao__SecretId"));
+    }
+
+    [Fact]
     public void KeyStore_IsReachableOnlyByThePeopleServiceAndItsMigrationWorker()
     {
         var reaching = compose.Services
@@ -176,11 +198,35 @@ public class HostedComposeProjectTests(PublishedComposeProject compose) : IClass
     }
 
     [Fact]
-    public void OpenBaoLoginAndPseudonymSecrets_ReachOnlyThePeopleService()
+    public void OpenBaoLogin_ReachesOnlyThePeopleServiceAndItsMigrationWorker()
     {
         var reaching = compose.Services
             .Where(service => Section(service.Value, "environment").Keys.Cast<string>()
-                .Any(key => key.StartsWith("OpenBao__", StringComparison.Ordinal) || key.StartsWith("Pseudonyms__", StringComparison.Ordinal)))
+                .Any(key => key.StartsWith("OpenBao__", StringComparison.Ordinal)))
+            .Select(service => service.Key)
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(["people-migration-service", "people-service"], reaching);
+    }
+
+    [Fact]
+    public void EachOpenBaoLogin_ReachesOnlyItsOwnService()
+    {
+        var logins = compose.Services
+            .Select(service => Scalar(Section(service.Value, "environment"), "OpenBao__RoleId"))
+            .OfType<string>();
+
+        Assert.Equal(
+            ["${PEOPLE_MIGRATION_SERVICE_OPENBAO_ROLE_ID}", "${PEOPLE_SERVICE_OPENBAO_ROLE_ID}"],
+            logins.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void PseudonymSecrets_ReachOnlyThePeopleService()
+    {
+        var reaching = compose.Services
+            .Where(service => Section(service.Value, "environment").Keys.Cast<string>()
+                .Any(key => key.StartsWith("Pseudonyms__", StringComparison.Ordinal)))
             .Select(service => service.Key);
 
         Assert.Equal(["people-service"], reaching);
@@ -195,7 +241,7 @@ public class HostedComposeProjectTests(PublishedComposeProject compose) : IClass
     }
 
     [Fact]
-    public void OpenBaoNetwork_IsInternalWithAFixedSubnetAndJoinedOnlyByOpenBaoAndThePeopleService()
+    public void OpenBaoNetwork_IsInternalWithAFixedSubnetAndJoinedOnlyByOpenBaoAndPeople()
     {
         var network = compose.Networks["vitalsync-openbao"];
         Assert.Equal("true", Scalar(network, "internal"));
@@ -207,7 +253,7 @@ public class HostedComposeProjectTests(PublishedComposeProject compose) : IClass
             .Select(service => service.Key)
             .Order(StringComparer.Ordinal);
 
-        Assert.Equal(["openbao", "people-service"], joining);
+        Assert.Equal(["openbao", "people-migration-service", "people-service"], joining);
         Assert.Equal(["vitalsync-openbao"], Sequence(compose.Service("openbao"), "networks"));
     }
 
@@ -276,10 +322,12 @@ public class HostedComposeProjectTests(PublishedComposeProject compose) : IClass
         Assert.Equal(["openbao"], mounting);
     }
 
-    [Fact]
-    public void PeopleService_TrustsOpenBaosCertificateAuthorityReadOnly()
+    [Theory]
+    [InlineData("people-service")]
+    [InlineData("people-migration-service")]
+    public void People_TrustsOpenBaosCertificateAuthorityReadOnly(string name)
     {
-        var service = compose.Service("people-service");
+        var service = compose.Service(name);
         var volume = Assert.Single(Mappings(service, "volumes"));
 
         Assert.Equal("vitalsync-openbao-ca", Scalar(volume, "source"));

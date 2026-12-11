@@ -78,7 +78,9 @@ var peopleMigrationService = builder.AddDotnetProject("people-migration-service"
     .WithReference(peopleRead)
     .WaitFor(peopleRead)
     .WithReference(keyStore)
-    .WaitFor(keyStore);
+    .WaitFor(keyStore)
+    .WithReference(messaging)
+    .WaitFor(messaging);
 
 var nutritionMigrationService = builder.AddDotnetProject("nutrition-migration-service", "../../Services/Nutrition/VitalSync.Nutrition.MigrationService/VitalSync.Nutrition.MigrationService.csproj")
     .WithReference(nutritionWrite)
@@ -213,14 +215,26 @@ if (isPublishMode)
             };
         });
 
-    var peopleServiceOpenBaoRoleId = builder.AddParameter("people-service-openbao-role-id", secret: true);
-    var peopleServiceOpenBaoSecretId = builder.AddParameter("people-service-openbao-secret-id", secret: true);
+    UseOpenBao(peopleService, openBao);
+    UseOpenBao(peopleMigrationService, openBao);
+}
+else
+{
+    var developmentMasterKey = builder.AddParameter("vitalsync-keys-master-key", secret: true);
+    peopleService.WithEnvironment("KeyStore__DevelopmentMasterKey", developmentMasterKey);
+    peopleMigrationService.WithEnvironment("KeyStore__DevelopmentMasterKey", developmentMasterKey);
+}
 
-    peopleService
+await builder.Build().RunAsync().ConfigureAwait(false);
+
+void UseOpenBao(IResourceBuilder<DotnetProjectResource> project, IResourceBuilder<ContainerResource> openBao)
+{
+    var role = project.Resource.Name;
+    project
         .WithEnvironment("OpenBao__Address", "https://openbao:8200")
         .WithEnvironment("OpenBao__KeyName", "vitalsync-people")
-        .WithEnvironment("OpenBao__RoleId", peopleServiceOpenBaoRoleId)
-        .WithEnvironment("OpenBao__SecretId", peopleServiceOpenBaoSecretId)
+        .WithEnvironment("OpenBao__RoleId", builder.AddParameter($"{role}-openbao-role-id", secret: true))
+        .WithEnvironment("OpenBao__SecretId", builder.AddParameter($"{role}-openbao-secret-id", secret: true))
         .WithEnvironment("SSL_CERT_FILE", $"{OpenBaoCaDirectory}/ca.crt")
         .WaitFor(openBao)
         .PublishAsDockerComposeService((_, service) =>
@@ -230,12 +244,6 @@ if (isPublishMode)
             service.DependsOn["openbao"] = new ServiceDependency { Condition = "service_healthy" };
         });
 }
-else
-{
-    peopleService.WithEnvironment("KeyStore__DevelopmentMasterKey", builder.AddParameter("vitalsync-keys-master-key", secret: true));
-}
-
-await builder.Build().RunAsync().ConfigureAwait(false);
 
 IResourceBuilder<DotnetProjectResource> AsHostedService(IResourceBuilder<DotnetProjectResource> project)
 {

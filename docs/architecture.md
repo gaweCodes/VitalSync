@@ -78,6 +78,13 @@ an initialization script that runs only once. The step can run any number of tim
 the PostgreSQL server to accept connections, since a container start does not mean the server is
 ready.
 
+It then applies the context's EF Core migrations to both databases. Where the context also needs
+what Thessera provisions — an event store, the storage of its messages, the key store's table and
+the broker's topology — the worker is composed exactly like the service and starts as a maintenance
+job: it provisions all of it and exits without consuming a message, running a scheduled job or
+creating a key. Only on request does it also rebuild the context's read models, while the service
+keeps serving; see [Patterns](./patterns.md#the-outbox-and-the-read-side).
+
 The building blocks these layers rest on — the aggregate bases, the dispatcher, the unit of work,
 the outbox — are not part of VitalSync. They come from the external
 [Thessera](./technologies.md#thessera) packages.
@@ -120,21 +127,23 @@ The system is composed and run by the .NET Aspire AppHost in `src/Aspire/VitalSy
 - **`postgres`** — the single relational engine, with pgAdmin and a data volume.
 - **`<context>-write` and `<context>-read`** — the database pair each context owns.
 - **`vitalsync-keys`** — the key store shared by every context, referenced by People's service and
-  its migration worker. The service also receives the secrets for the pseudonyms of authenticated
-  identities as secret parameters, and during development the key store's master key.
+  its migration worker, which during development both receive the key store's master key. The
+  service also receives the secrets for the pseudonyms of authenticated identities as secret
+  parameters; the worker never needs them.
 - **`openbao`** — only in the hosted system: OpenBao, which holds the key store's master key. It
-  publishes no port and sits on an internal network of its own that only People's service joins.
-  People's service receives the credentials of its own OpenBao role as secret parameters and starts
-  only once OpenBao is healthy.
+  publishes no port and sits on an internal network of its own that only People's service and its
+  migration worker join. Each of them receives the credentials of its own OpenBao role as secret
+  parameters and starts only once OpenBao is healthy.
 - **`<context>-migration-service`** — the migration worker, which runs to completion before its
-  service starts.
+  service starts. People's worker also reaches the broker, whose topology it provisions.
 - **`people-service`, `nutrition-service`, `fitness-service`, `health-analytics-service`** — the
   microservices, each gated on a `/health` check.
 - **`backend-for-frontend`** — fans out to the four services.
 - **`web-frontend`** — the Blazor client, and the only externally reachable endpoint.
 
 Adding a bounded context means adding this same set: two databases, one migration worker, one
-service. The services and migration workers currently exist as skeletons without domain code.
+service. Apart from People's, the services and migration workers currently exist as skeletons
+without domain code.
 
 Every service host wires the same defaults: service defaults and telemetry, a readiness check per
 database it owns, a readiness check for the broker, problem-details error handling with a thin

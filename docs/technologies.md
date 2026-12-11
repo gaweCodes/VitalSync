@@ -25,10 +25,7 @@ Package versions are managed centrally in `Directory.Packages.props`, so a proje
 package by name and never carries a version of its own.
 
 Transitive pinning is on, so a version listed there also applies wherever the package arrives
-indirectly. This is why `Microsoft.CodeAnalysis.Scripting` is listed although no project references
-it: Wolverine's runtime compiler requires it in an older version than the rest of Roslyn, and its
-dependencies demand exactly that older compiler. Pinning it to the same version as
-`Microsoft.CodeAnalysis.CSharp` keeps every Roslyn package on one version.
+indirectly.
 
 **Dependabot** proposes updates daily as pull requests, configured in `.github/dependabot.yml`, for
 the SDK in `global.json`, the packages in `Directory.Packages.props` and the GitHub Actions. Nothing
@@ -129,7 +126,27 @@ provider. It maps aggregates and their child collections to tables and provides 
 unit of work commits.
 
 Its design-time tooling belongs to the migration worker, not to the service. The migrations
-themselves live next to the `DbContext` they describe.
+themselves live next to the `DbContext` they describe, one folder per database. The `dotnet-ef` tool
+is a local tool of the repository, restored with `dotnet tool restore`. It needs neither a database
+nor the broker to add a migration, only the configuration the worker validates at start-up, as a
+development host:
+
+```powershell
+$env:DOTNET_ENVIRONMENT = 'Development'
+${env:ConnectionStrings__people-write} = 'Host=localhost;Database=people-write'
+${env:ConnectionStrings__people-read} = 'Host=localhost;Database=people-read'
+${env:ConnectionStrings__vitalsync-keys} = 'Host=localhost;Database=vitalsync-keys'
+$env:ConnectionStrings__messaging = 'amqp://localhost:5672'
+$env:KeyStore__DevelopmentMasterKey = [Convert]::ToBase64String([byte[]]::new(32))
+dotnet ef migrations add <Name> `
+  --project src/Services/People/VitalSync.People.Infrastructure `
+  --startup-project src/Services/People/VitalSync.People.MigrationService `
+  --context PeopleWriteDbContext `
+  --output-dir Persistence/Migrations/Write
+```
+
+The read database takes `PeopleReadDbContext` and `Persistence/Migrations/Read`. The namespace
+follows the folder; passing `--namespace` as well puts the model snapshot into a wrong folder.
 
 ## Marten
 

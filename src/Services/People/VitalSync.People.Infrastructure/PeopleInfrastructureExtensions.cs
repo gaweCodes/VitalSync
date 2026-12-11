@@ -42,6 +42,14 @@ public static class PeopleInfrastructureExtensions
         services.AddScoped<IStagedReadModelRebuilder<MeasurementHistory, PersonId>, MeasurementHistoryReadModelRebuilder>();
 
         services.AddSingleton<OrphanedAuthenticatedIdentitySweep>();
+
+        return services;
+    }
+
+    public static IServiceCollection AddPeopleBackgroundWork(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
         services.AddHostedService<OrphanedAuthenticatedIdentitySweepService>();
 
         return services;
