@@ -39,8 +39,12 @@ jobs:
       - name: Build
         run: dotnet build --configuration Release --no-restore
 
-      - name: Create the ASP.NET development certificate
-        run: dotnet dev-certs https
+      - name: Trust the ASP.NET development certificate
+        run: |
+          certificates="$HOME/.aspnet/dev-certs/trust:/usr/lib/ssl/certs"
+          dotnet dev-certs https --trust || true
+          SSL_CERT_DIR="$certificates" dotnet dev-certs https --check --trust
+          echo "SSL_CERT_DIR=$certificates" >> "$GITHUB_ENV"
 
       - name: Test
         env:

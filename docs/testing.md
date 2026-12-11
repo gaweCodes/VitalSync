@@ -192,7 +192,9 @@ role. The test needs neither Docker nor a running container, so it runs with the
 What the published file cannot show is whether the composed system starts. A second test therefore
 runs the AppHost as during development, in containers that keep no data: People's migration worker
 has to exit successfully, and People's service has to become healthy after it. It needs Docker and
-the ASP.NET development certificate, which the CI workflow creates before the tests run.
+a trusted ASP.NET development certificate, because the AppHost checks the services' health over
+HTTPS. The CI workflow creates and trusts it before the tests run, and fails if it is still not
+trusted.
 
 Creating a context's databases is tested against a real PostgreSQL in a container: missing
 databases are created, existing ones are left in place, and a name that needs quoting comes out
