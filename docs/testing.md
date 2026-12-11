@@ -152,10 +152,14 @@ a development master key; the path through OpenBao runs only in the hosted syste
   like the snapshot of the stored events.
 - **Erasure** — an erased person leaves no row in the write database, no readable event stream, no
   row in the read database and no key. Erasing again succeeds, a command for an erased person ends in
-  the expected failure rather than an exception, and signing in again never leads to the erased
-  person.
+  the expected failure rather than an exception, and signing in again once the erasure has taken
+  effect maps the identity to a new person.
+- **Signing in** — a mapping whose person has no key answers that no person is mapped and is
+  removed, so the next sign-in maps the identity to a new person. The test creates that mapping
+  directly rather than racing an erasure that removes the same mapping at the same time.
 - **The sweep** — it removes a mapping whose person has no key and keeps the others. Its daily
-  schedule runs on a fake clock, so the test does not wait a day.
+  schedule runs on a fake clock, so the test does not wait a day. The schedule starts when the
+  sweep service is created, so the clock can be advanced right after it starts.
 
 ## Checks by hand
 

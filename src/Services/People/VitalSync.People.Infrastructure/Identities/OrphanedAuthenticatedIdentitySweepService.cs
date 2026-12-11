@@ -22,9 +22,16 @@ internal sealed class OrphanedAuthenticatedIdentitySweepService(
             new EventId(2, "OrphanedAuthenticatedIdentitySweepFailed"),
             "Sweeping orphaned authenticated identities failed; the next run tries again.");
 
+    private readonly PeriodicTimer timer = new(Interval, timeProvider);
+
+    public override void Dispose()
+    {
+        timer.Dispose();
+        base.Dispose();
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(Interval, timeProvider);
         while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
         {
             try

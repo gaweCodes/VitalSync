@@ -89,25 +89,19 @@ public sealed class PersonErasureTests(PeopleService service)
     }
 
     [Fact]
-    public async Task Signing_in_again_after_erasure_never_returns_the_erased_person()
+    public async Task Signing_in_again_after_erasure_maps_the_identity_to_a_new_person()
     {
         Assert.SkipWhen(service.SkipReason is not null, service.SkipReason ?? string.Empty);
         var subject = Guid.NewGuid().ToString();
         var personId = await SignInAsync(subject);
         await service.SendAsync(new ErasePersonCommand(personId));
+        await EventuallyAsync(() => NoWriteRowAsync(personId));
 
         var again = await service.SendAsync(new SignInCommand(PeopleService.Issuer, subject, "Anna Muster"));
-        Assert.True(again.IsSuccess);
-        var newPersonId = again.Value.PersonId;
-        if (newPersonId is null)
-        {
-            var onceMore = await service.SendAsync(new SignInCommand(PeopleService.Issuer, subject, "Anna Muster"));
-            Assert.True(onceMore.IsSuccess);
-            newPersonId = onceMore.Value.PersonId;
-        }
 
-        Assert.NotNull(newPersonId);
-        Assert.NotEqual(personId, newPersonId.Value);
+        Assert.True(again.IsSuccess);
+        Assert.NotNull(again.Value.PersonId);
+        Assert.NotEqual(personId, again.Value.PersonId.Value);
     }
 
     private async Task<PersonId> SignInAsync(string subject)
