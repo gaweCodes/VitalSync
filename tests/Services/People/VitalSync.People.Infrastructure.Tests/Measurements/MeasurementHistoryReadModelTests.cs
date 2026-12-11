@@ -111,7 +111,7 @@ public sealed class MeasurementHistoryReadModelTests(PeopleService service)
 
         await service.Services
             .GetRequiredService<EventSourcedReadModelRebuildRunner>()
-            .RebuildAsync<MeasurementHistory, PersonId>(Token);
+            .RebuildWithoutDowntimeAsync<MeasurementHistory, PersonId>(Token);
 
         var after = (await service.SendAsync(new GetMeasurementHistoryQuery(personId))).Value;
         Assert.Equal(before.BodyWeights, after.BodyWeights);

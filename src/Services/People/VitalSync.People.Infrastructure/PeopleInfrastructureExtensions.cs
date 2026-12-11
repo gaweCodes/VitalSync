@@ -37,9 +37,9 @@ public static class PeopleInfrastructureExtensions
 
         services.AddSingleton<IProfilePictureProcessor, ProfilePictureProcessor>();
 
-        services.AddScoped<IReadModelRebuilder<Person, PersonId>, PersonReadModelRebuilder>();
-        services.AddScoped<IReadModelRebuilder<ProfilePicture, PersonId>, ProfilePictureReadModelRebuilder>();
-        services.AddScoped<IReadModelRebuilder<MeasurementHistory, PersonId>, MeasurementHistoryReadModelRebuilder>();
+        services.AddScoped<IStagedReadModelRebuilder<Person, PersonId>, PersonReadModelRebuilder>();
+        services.AddScoped<IStagedReadModelRebuilder<ProfilePicture, PersonId>, ProfilePictureReadModelRebuilder>();
+        services.AddScoped<IStagedReadModelRebuilder<MeasurementHistory, PersonId>, MeasurementHistoryReadModelRebuilder>();
 
         services.AddSingleton<OrphanedAuthenticatedIdentitySweep>();
         services.AddHostedService<OrphanedAuthenticatedIdentitySweepService>();

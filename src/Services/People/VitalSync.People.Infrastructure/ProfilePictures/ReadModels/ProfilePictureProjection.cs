@@ -35,9 +35,10 @@ internal sealed class ProfilePictureProjection(PeopleReadDbContext context)
     public async Task HandleAsync(ProfilePictureDeleted domainEvent, DomainEventMetadata metadata, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
+        ArgumentNullException.ThrowIfNull(metadata);
 
         await context.ProfilePictures
-            .Where(row => row.PersonId == domainEvent.PersonId.Value)
+            .Where(row => row.PersonId == domainEvent.PersonId.Value && row.Version < metadata.Version)
             .ExecuteDeleteAsync(cancellationToken)
             .ConfigureAwait(false);
     }

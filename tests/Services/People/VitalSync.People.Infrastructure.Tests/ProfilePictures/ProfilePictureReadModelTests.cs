@@ -89,7 +89,7 @@ public sealed class ProfilePictureReadModelTests(PeopleService service)
 
         await service.Services
             .GetRequiredService<StateStoredReadModelRebuildRunner<PeopleWriteDbContext>>()
-            .RebuildAsync<ProfilePicture, Domain.Persons.PersonId, ProfilePictureState>(TestContext.Current.CancellationToken);
+            .RebuildWithoutDowntimeAsync<ProfilePicture, Domain.Persons.PersonId, ProfilePictureState>(TestContext.Current.CancellationToken);
 
         var after = await service.SendAsync(new GetProfilePictureQuery(personId));
         Assert.True(after.IsSuccess);

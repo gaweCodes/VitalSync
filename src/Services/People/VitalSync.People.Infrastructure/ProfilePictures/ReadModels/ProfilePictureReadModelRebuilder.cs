@@ -1,6 +1,6 @@
 using GaWeCodes.Thessera.Application.ReadModels;
 using GaWeCodes.Thessera.Domain.Aggregates;
-using Microsoft.EntityFrameworkCore;
+using GaWeCodes.Thessera.Persistence.EfCore.Postgres.ReadModels;
 using VitalSync.People.Domain.Persons;
 using VitalSync.People.Domain.ProfilePictures;
 using VitalSync.People.Infrastructure.Persistence;
@@ -8,23 +8,31 @@ using VitalSync.People.Infrastructure.Persistence;
 namespace VitalSync.People.Infrastructure.ProfilePictures.ReadModels;
 
 internal sealed class ProfilePictureReadModelRebuilder(PeopleReadDbContext context)
-    : IReadModelRebuilder<ProfilePicture, PersonId>
+    : IStagedReadModelRebuilder<ProfilePicture, PersonId>
 {
-    public Task ClearAsync(CancellationToken cancellationToken) =>
-        context.ProfilePictures.ExecuteDeleteAsync(cancellationToken);
+    private readonly PostgresShadowTable<PeopleReadDbContext, ProfilePictureRow> _pictures = new(context);
 
-    public async Task RebuildAsync(ProfilePicture aggregate, CancellationToken cancellationToken)
+    public Task BeginAsync(CancellationToken cancellationToken) => _pictures.BeginAsync(cancellationToken);
+
+    public Task RebuildAsync(ProfilePicture aggregate, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(aggregate);
 
-        context.ProfilePictures.Add(new ProfilePictureRow
-        {
-            PersonId = aggregate.Id.Value,
-            PictureId = aggregate.PictureId.Value,
-            Format = aggregate.Format,
-            Image = aggregate.Image.ToArray(),
-            Version = ((IStateOwner)aggregate).Version,
-        });
-        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return _pictures.WriteAsync(
+            [
+                new ProfilePictureRow
+                {
+                    PersonId = aggregate.Id.Value,
+                    PictureId = aggregate.PictureId.Value,
+                    Format = aggregate.Format,
+                    Image = aggregate.Image.ToArray(),
+                    Version = ((IStateOwner)aggregate).Version,
+                },
+            ],
+            cancellationToken);
     }
+
+    public Task SwapAsync(CancellationToken cancellationToken) => _pictures.SwapAsync(cancellationToken);
+
+    public Task AbortAsync(CancellationToken cancellationToken) => _pictures.AbortAsync(cancellationToken);
 }

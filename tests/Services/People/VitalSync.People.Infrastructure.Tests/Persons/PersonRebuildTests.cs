@@ -32,7 +32,7 @@ public sealed class PersonRebuildTests(PeopleService service)
 
         await service.Services
             .GetRequiredService<StateStoredReadModelRebuildRunner<PeopleWriteDbContext>>()
-            .RebuildAsync<Person, PersonId, PersonState>(TestContext.Current.CancellationToken);
+            .RebuildWithoutDowntimeAsync<Person, PersonId, PersonState>(TestContext.Current.CancellationToken);
 
         var profile = await service.SendAsync(new GetProfileQuery(personId));
         Assert.Equal(new ProfileView("Rita Rebuild", new DateOnly(1985, 2, 3), BiologicalSex.Female, null), profile.Value);
