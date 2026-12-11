@@ -127,6 +127,15 @@ everything uses the person identifier.
   once more, which maps the identity to a new person, as on first use. A periodic sweep goes through
   every mapping once a day and removes each one whose person's key is gone, one command per
   mapping, so a mapping nobody signs in with again does not outlive its person by more than a day.
+- **A sign-in that ends in a conflict is repeated once.** Two writes to the same mapping can race:
+  two first sign-ins of the same identity both create it, or a sign-in removes a mapping to an
+  erased person while the reaction to the erasure removes it too. Only one of them commits, and a
+  losing sign-in answers with a conflict. The BFF treats that conflict like the answer that no
+  person is mapped and signs in exactly once more. The second sign-in sees the state committed by
+  the write that won: it finds the mapping created a moment before, or it maps the identity to a
+  new person. A losing reaction to the erasure needs nothing of its own, because it is retried and
+  then finds the mapping already gone. A second conflict is not retried again; the BFF reports the
+  failure.
 - **The secret is kept like the master key.** It is a secret of the hosted system, as described in
   [Hosting](../hosting.md#secrets). Losing it loses every mapping: no sign-in would find its person
   again, and each would create a new, empty person.
