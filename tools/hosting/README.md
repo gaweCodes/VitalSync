@@ -735,10 +735,16 @@ docker compose -p <project> start openbao
 docker compose -p <project> exec openbao bao operator init -recovery-shares=1 -recovery-threshold=1
 ```
 
-3. Copy the snapshot into the container, from the newest backup of OpenBao:
+3. Copy the snapshot into the container, from the newest backup of OpenBao, and hand it to
+   OpenBao's user. On Linux the copy keeps the owner and the mode `0600` of the backup, so OpenBao
+   could not read it otherwise:
 
 ```powershell
 docker compose -p <project> cp <backup>\openbao.snap openbao:/tmp/openbao.snap
+```
+
+```powershell
+docker compose -p <project> exec -u root openbao chown openbao /tmp/openbao.snap
 ```
 
 4. Restore it, signed in with the root token of step 2, which `bao login` asks for:

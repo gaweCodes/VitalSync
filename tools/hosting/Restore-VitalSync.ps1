@@ -267,6 +267,7 @@ function Assert-OpenBaoSnapshotRestores {
         Wait-OpenBao -Container $container -Until { param($s) -not $s.sealed } -Description 'unsealed' | Out-Null
 
         Invoke-Docker -Arguments @('cp', $Snapshot, "${container}:/tmp/$OpenBaoSnapshotFile") | Out-Null
+        Invoke-Docker -Arguments @('exec', '-u', 'root', $container, 'chown', 'openbao', "/tmp/$OpenBaoSnapshotFile") | Out-Null
         $restore = 'BAO_TOKEN=$(tr -d ''\r'') bao operator raft snapshot restore -force /tmp/' + $OpenBaoSnapshotFile
         Invoke-Docker -Arguments @('exec', '-i', $container, 'sh', '-c', $restore) -InputText $initialized.root_token | Out-Null
 
