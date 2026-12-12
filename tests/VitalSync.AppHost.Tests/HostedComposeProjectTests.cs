@@ -266,6 +266,27 @@ public class HostedComposeProjectTests(PublishedComposeProject compose) : IClass
     }
 
     [Fact]
+    public void Messaging_ReportsItsHealthOnceItsPortsAcceptConnections()
+    {
+        Assert.Equal(
+            ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"],
+            Sequence(Section(compose.Service("messaging"), "healthcheck"), "test"));
+    }
+
+    [Theory]
+    [InlineData("people-migration-service")]
+    [InlineData("people-service")]
+    [InlineData("nutrition-service")]
+    [InlineData("fitness-service")]
+    [InlineData("health-analytics-service")]
+    public void ServiceUsingTheBroker_StartsOnlyOnceTheBrokerIsHealthy(string name)
+    {
+        var dependency = Section(Section(compose.Service(name), "depends_on"), "messaging");
+
+        Assert.Equal("service_healthy", Scalar(dependency, "condition"));
+    }
+
+    [Fact]
     public void OpenBao_ReportsItsHealthAndLimitsItsContainerLog()
     {
         var service = compose.Service("openbao");
@@ -338,7 +359,7 @@ public class HostedComposeProjectTests(PublishedComposeProject compose) : IClass
     [Fact]
     public void Dashboard_RunsTheReleasedImageAtAFixedVersion()
     {
-        Assert.Equal("mcr.microsoft.com/aspire/dashboard:17.0.0", Scalar(compose.Service("vitalsync-dashboard"), "image"));
+        Assert.Equal("mcr.microsoft.com/aspire/dashboard:17.0.1", Scalar(compose.Service("vitalsync-dashboard"), "image"));
     }
 
     [Theory]

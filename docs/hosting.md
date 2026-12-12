@@ -73,7 +73,10 @@ GitHub, so this opens nothing on the computer.
   context's two databases if they are missing, brings them to the current schema, and exits.
   People's worker also provisions the broker's topology and reaches OpenBao with a role of its own.
 - **The infrastructure** — PostgreSQL, RabbitMQ and OpenBao, which holds the master key of the key
-  store.
+  store. RabbitMQ reports itself healthy once its ports accept connections, and every container
+  that uses the broker starts only then when the system is deployed. After a restart of the
+  computer Docker starts every container at once, without that order: a service that finds the
+  broker not yet ready may stop and is restarted until it does.
 - **The tools** — pgAdmin and the Aspire dashboard, each as a container of its own.
 
 Inside the container network the hosted projects speak plain HTTP. Each listens on an application

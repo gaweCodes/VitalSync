@@ -160,8 +160,8 @@ Keep all of them in a password manager as well. `aspire deploy` stores them in p
 `%USERPROFILE%\.aspire\deployments\`.
 
 5. Check that the containers run. The four migration workers have exited, which is expected; every
-   other container is `Up`. Only `openbao` has a health check and shows `healthy`; People's service
-   starts only once it is.
+   other container is `Up`. `messaging` and `openbao` have a health check and show `healthy`; the
+   containers that use them start only once they are.
 
 ```powershell
 docker ps --format "table {{.Names}}\t{{.Status}}"

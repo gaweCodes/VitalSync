@@ -10,7 +10,7 @@ var isPublishMode = builder.ExecutionContext.IsPublishMode;
 builder.AddDockerComposeEnvironment("vitalsync")
     .WithDashboard(dashboard => dashboard
         .WithImageRegistry("mcr.microsoft.com")
-        .WithImage("aspire/dashboard", "17.0.0")
+        .WithImage("aspire/dashboard", "17.0.1")
         .WithHostPort(18888)
         .WithEnvironment("ASPNETCORE_FORWARDEDHEADERS_ENABLED", "true"))
     .ConfigureComposeFile(file =>
@@ -30,12 +30,17 @@ builder.AddDockerComposeEnvironment("vitalsync")
             volume.External = true;
             volume.Driver = null;
         }
+
+        foreach (var service in file.Services.Values.Where(service => service.DependsOn.ContainsKey(MessagingService)))
+        {
+            service.DependsOn[MessagingService] = new ServiceDependency { Condition = "service_healthy" };
+        }
     });
 
 var hostedMessagingPassword = isPublishMode ? builder.AddParameter("hosted-messaging-password", secret: true) : null;
 var hostedPostgresPassword = isPublishMode ? builder.AddParameter("hosted-postgres-password", secret: true) : null;
 
-var messaging = builder.AddRabbitMQ("messaging", password: hostedMessagingPassword)
+var messaging = builder.AddRabbitMQ(MessagingService, password: hostedMessagingPassword)
     .WithImageTag("4.3")
     .WithManagementPlugin()
     .WithDataVolume(isPublishMode ? "vitalsync-messaging-data" : null)
@@ -43,6 +48,14 @@ var messaging = builder.AddRabbitMQ("messaging", password: hostedMessagingPasswo
     {
         service.Restart = "unless-stopped";
         BindToLoopback(service, "15672:15672");
+        service.Healthcheck = new Healthcheck
+        {
+            Test = ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"],
+            Interval = "10s",
+            Timeout = "10s",
+            Retries = 3,
+            StartPeriod = "30s",
+        };
     });
 
 var postgres = builder.AddPostgres("postgres", password: hostedPostgresPassword)
@@ -275,6 +288,7 @@ internal static partial class Program
 {
     private const int ApplicationPort = 8080;
     private const int ManagementPort = 8081;
+    private const string MessagingService = "messaging";
     private const string WebKeysVolume = "vitalsync-web-keys";
     private const string PgAdminVolume = "vitalsync-pgadmin-data";
     private const string OpenBaoDataVolume = "vitalsync-openbao-data";

@@ -123,7 +123,9 @@ move, touching no application code.
 
 The system is composed and run by the .NET Aspire AppHost in `src/Aspire/VitalSync.AppHost`:
 
-- **`messaging`** — the RabbitMQ broker, with the management plugin and a data volume.
+- **`messaging`** — the RabbitMQ broker, with the management plugin and a data volume. In the hosted
+  system it has a health check, and every container that uses the broker starts only once it is
+  healthy.
 - **`postgres`** — the single relational engine, with pgAdmin and a data volume.
 - **`<context>-write` and `<context>-read`** — the database pair each context owns.
 - **`vitalsync-keys`** — the key store shared by every context, referenced by People's service and
