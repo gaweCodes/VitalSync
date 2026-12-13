@@ -651,7 +651,9 @@ which is never kept beside it.
 
 `Rotate-OpenBaoAuditLog.ps1` moves OpenBao's audit log aside under its timestamp, tells OpenBao to
 open a new one and removes rotated logs older than 30 days. It warns when OpenBao has written
-nothing since the last rotation. It is meant to run once a day as well.
+nothing since the last rotation. It is meant to run once a day as well. It sends OpenBao the signal
+from inside the container: a signal sent with `docker kill` marks the container as stopped by hand,
+and Docker then no longer starts it again when the computer restarts.
 
 ```powershell
 .\tools\hosting\Rotate-OpenBaoAuditLog.ps1

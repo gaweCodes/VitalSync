@@ -13,11 +13,11 @@ $rotated = 'audit-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.log'
 
 $moved = Invoke-Docker -Arguments @('exec', $openBao, 'sh', '-c', "test -f /openbao/logs/audit.log || exit 3; test -s /openbao/logs/audit.log || exit 4; mv /openbao/logs/audit.log /openbao/logs/$rotated") -AllowFailure
 if ($moved.ExitCode -eq 0) {
-    Invoke-Docker -Arguments @('compose', '-p', $Project, 'kill', '-s', 'HUP', 'openbao') | Out-Null
+    Invoke-Docker -Arguments @('exec', $openBao, 'kill', '-HUP', '1') | Out-Null
     Write-Host "Rotated the audit log of OpenBao to $rotated"
 }
 elseif ($moved.ExitCode -eq 3) {
-    Invoke-Docker -Arguments @('compose', '-p', $Project, 'kill', '-s', 'HUP', 'openbao') | Out-Null
+    Invoke-Docker -Arguments @('exec', $openBao, 'kill', '-HUP', '1') | Out-Null
     Write-Warning "OpenBao in '$Project' had no audit.log; it has been told to open a new one."
 }
 elseif ($moved.ExitCode -eq 4) {
