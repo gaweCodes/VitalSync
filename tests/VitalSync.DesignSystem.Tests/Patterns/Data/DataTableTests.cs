@@ -180,11 +180,12 @@ public sealed class DataTableTests : BunitContext
     public void Leaves_the_rows_alone_while_typing_and_applies_the_filter_after_the_pause()
     {
         var cut = RenderTable();
-        cut.FindComponent<DataTable<Food>>().Instance.FilterDelay = TimeSpan.FromMilliseconds(50);
+        var time = ControlTime(cut);
 
         Type(cut, 0, "hafer");
 
         Assert.Equal(4, RowNames(cut).Length);
+        time.Advance(FilterDelay(cut));
         cut.WaitForAssertion(() => Assert.Equal(["Haferflocken"], RowNames(cut)));
     }
 
