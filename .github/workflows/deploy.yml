@@ -64,25 +64,25 @@ jobs:
   deploy:
     needs: [ci, changes]
     if: needs.changes.outputs.deploy == 'true'
-    runs-on: [self-hosted, windows, vitalsync]
+    runs-on: [self-hosted, linux, vitalsync]
     timeout-minutes: 30
     environment: production
     defaults:
       run:
-        shell: powershell
+        shell: pwsh
 
     steps:
       - uses: actions/checkout@v7
 
       - name: Create the volumes
-        run: .\tools\hosting\New-VitalSyncVolumes.ps1
+        run: ./tools/hosting/New-VitalSyncVolumes.ps1
 
       - name: Deploy
         run: aspire deploy --non-interactive --nologo
 
       - name: Check the health endpoints
         run: |
-          Import-Module .\tools\hosting\VitalSyncHosting.psm1
+          Import-Module ./tools/hosting/VitalSyncHosting.psm1
           $network = "$(Resolve-ComposeProject)_aspire"
           foreach ($service in 'web-frontend', 'backend-for-frontend', 'people-service', 'nutrition-service', 'fitness-service', 'health-analytics-service') {
             $healthy = $false
@@ -102,7 +102,7 @@ jobs:
 
       - name: Remove unused images
         run: |
-          Import-Module .\tools\hosting\VitalSyncHosting.psm1
+          Import-Module ./tools/hosting/VitalSyncHosting.psm1
           $prune = Invoke-Docker -Arguments @('image', 'prune', '--all', '--force') -AllowFailure
           if ($prune.ExitCode -eq 0) {
             Write-Output (($prune.Output -split [Environment]::NewLine) | Where-Object { $_ -like 'Total reclaimed space*' })
