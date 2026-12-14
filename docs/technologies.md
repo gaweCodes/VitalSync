@@ -28,16 +28,17 @@ Transitive pinning is on, so a version listed there also applies wherever the pa
 indirectly.
 
 **Dependabot** proposes updates daily as pull requests, configured in `.github/dependabot.yml`, for
-the SDK in `global.json`, the packages in `Directory.Packages.props` and the GitHub Actions. Nothing
-is merged without review. Dependabot alerts and security updates are enabled for the repository as
-well: a known vulnerability in a dependency raises an alert and, independently of the schedule, a
-pull request to the lowest fixed version. The configuration encodes two rules:
+the SDK in `global.json`, the packages in `Directory.Packages.props`, the `dotnet-ef` tool in
+`.config/dotnet-tools.json` and the GitHub Actions. Nothing is merged without review. Dependabot
+alerts and security updates are enabled for the repository as well: a known vulnerability in a
+dependency raises an alert and, independently of the schedule, a pull request to the lowest fixed
+version. The configuration encodes two rules:
 
 - **LTS only.** Dependabot never proposes a new major version of the SDK, of Entity Framework Core,
-  ASP.NET Core or Npgsql, because their major version follows the .NET release. Moving to the next
-  LTS release is a deliberate migration that also changes the target framework. Roslyn
-  (`Microsoft.CodeAnalysis*`) only receives patch updates; it is raised by hand together with the
-  SDK feature band.
+  the `dotnet-ef` tool, ASP.NET Core or Npgsql, because their major version follows the .NET
+  release. Moving to the next LTS release is a deliberate migration that also changes the target
+  framework. Roslyn (`Microsoft.CodeAnalysis*`) only receives patch updates; it is raised by hand
+  together with the SDK feature band.
 - **What belongs together moves together.** Packages released as one family — Aspire, Thessera,
   Entity Framework Core, Roslyn, OpenTelemetry, protobuf-net, xUnit, and the `dotnet/extensions`
   packages — arrive in one pull request per family, so they never drift apart.
