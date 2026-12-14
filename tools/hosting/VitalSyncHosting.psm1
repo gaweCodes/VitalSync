@@ -138,9 +138,9 @@ function Read-OpenBaoLogin {
     }
 
     $login = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json
-    $names = @($login.PSObject.Properties | ForEach-Object { $_.Name })
+    $names = @(Get-Member -InputObject $login -MemberType NoteProperty | ForEach-Object { $_.Name })
     foreach ($name in @('roleId', 'secretId')) {
-        if ($names -notcontains $name -or "$($login.$name)" -notmatch '^[A-Za-z0-9-]+$') {
+        if ($names -notcontains $name -or "$($login | Select-Object -ExpandProperty $name)" -notmatch '^[A-Za-z0-9-]+$') {
             throw "The OpenBao login '$Path' needs a '$name' made of letters, digits and hyphens."
         }
     }
