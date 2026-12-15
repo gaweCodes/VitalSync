@@ -61,9 +61,9 @@ opens nothing on the server.
   passed; otherwise the running system stays as it is.
 - **The deployment** — creates any volume a change has added, runs `aspire deploy` without asking
   anything, and then checks each hosted project's health endpoint from inside the container network.
-  Once all of them answer, it removes every image without a name, which is what the previous builds
-  of the hosted projects become once a deployment replaces them. Named images stay, so the images
-  the tests need are not downloaded again. Volumes are never touched.
+  Once all of them answer, it removes every image no container uses, since each deployment builds
+  new ones; images that the tests need again are simply downloaded again by the next run. Volumes
+  are never touched.
 - **One at a time** — a run is never cancelled midway. Pushes that arrive meanwhile wait, and of
   those only the newest is built, tested and deployed.
 - **From one checkout** — the Compose project's name and the kept parameters follow the path of the

@@ -120,7 +120,7 @@ jobs:
       - name: Remove unused images
         run: |
           Import-Module ./tools/hosting/VitalSyncHosting.psm1
-          $prune = Invoke-Docker -Arguments @('image', 'prune', '--force') -AllowFailure
+          $prune = Invoke-Docker -Arguments @('image', 'prune', '--all', '--force') -AllowFailure
           if ($prune.ExitCode -eq 0) {
             Write-Output (($prune.Output -split [Environment]::NewLine) | Where-Object { $_ -like 'Total reclaimed space*' })
           } else {
