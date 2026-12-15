@@ -6,35 +6,45 @@ it.
 
 - **Where hosting goes next** — the later stages are described in the
   [Hosting roadmap](./hosting-roadmap.md).
-- **How to operate it** — setting up a computer and its pipeline runner, setting up OpenBao,
-  deploying, the addresses, backups and moving to another computer are in the
-  [operations guide](../tools/hosting/README.md).
+- **How to operate it** — setting up the server and its pipeline runner, setting up OpenBao,
+  deploying, the addresses, backups, moving to another server and setting up a management computer
+  are in the [operations guide](../tools/hosting/README.md).
 - **How the system is composed** — see [Architecture](./architecture.md#runtime-composition), and
   [Technologies](./technologies.md#net-aspire) for how the hosted composition differs from
   development.
 
 ## Where it runs
 
-**VitalSync runs on the owner's own, always-on Windows computer, at no running cost.** It is the
-first of the stages described in the roadmap: private, reachable only through Tailscale.
+**VitalSync runs on the owner's own, always-on Linux server, at no running cost.** It is the first
+of the stages described in the roadmap: private, reachable only through Tailscale. The server runs
+Debian without a desktop and hosts more than VitalSync.
 
 - **As containers** — `aspire deploy` turns the same AppHost that runs the development system into a
-  Docker Compose project and starts it. The images are built on the computer itself, so no
-  container registry is involved.
-- **After a restart** — every long-running container restarts on its own once Docker is running,
-  and Docker starts when the owner signs in to Windows. Until then the system is offline. That is
-  accepted while the owner is the only user. Windows asks before restarting for updates instead of
-  restarting on its own, and it does not sign in automatically.
-- **Not tied to the computer** — moving the system to another computer means deploying it there and
-  restoring the newest backup. Nothing in the repository names the computer.
+  Docker Compose project and starts it. The images are built on the server itself, so no container
+  registry is involved.
+- **After a restart** — Docker runs as a system service and starts with the server, and every
+  long-running container restarts on its own once Docker is running. Nobody has to sign in, so the
+  system comes back on its own.
+- **Updates** — the server installs updates on its own every night, Docker and PowerShell among
+  them, after the nightly backup, and restarts when an update needs it. Docker keeps the containers
+  running while it is updated itself.
+- **Two disks** — the server has a system SSD and a data SSD. Docker keeps its volumes on the data
+  SSD, while the backups lie on the system SSD, so a failed SSD leaves either the data or its backup.
+  Docker starts only once the data SSD is mounted: without it, Docker stays stopped rather than
+  starting on empty volumes, while the server itself still starts and stays reachable. Images and
+  container layers stay on the system SSD; they can be built or downloaded again.
+- **No firewall openings** — the server's firewall admits SSH and what arrives through Tailscale.
+  Every published port is bound to the loopback address, so none of them needs a rule of its own.
+- **Not tied to the server** — moving the system to another server means deploying it there and
+  restoring the newest backup. Nothing in the repository names the server.
 
 ## How a change reaches it
 
 **Every push to `main` is built and tested on GitHub's own machines, and one that changes more than
-Markdown is then deployed on the computer itself.** Only the deployment runs on the computer. A GitHub
-Actions runner is installed there as a Windows service under the owner's account. GitHub announces
-the deployment, the runner fetches the job and runs it locally. The runner only connects out to
-GitHub, so this opens nothing on the computer.
+Markdown is then deployed on the server itself.** Only the deployment runs on the server. A GitHub
+Actions runner is installed there as a system service under the owner's account. GitHub announces
+the deployment, the runner fetches the job and runs it locally, in PowerShell 7. The runner only
+connects out to GitHub, so this opens nothing on the server.
 
 - **What triggers it** — every push to `main` is built and tested, but deployed only when at least
   one file that is not Markdown differs from the commit of the last successful deployment. A push
@@ -51,7 +61,7 @@ GitHub, so this opens nothing on the computer.
   anything, and then checks each hosted project's health endpoint from inside the container network.
   Once all of them answer, it removes every image no container uses, since each deployment builds
   new ones; images that development or the tests need again are simply downloaded again. Volumes
-  are never touched. Nothing else runs on the computer: no tests, no test containers next to the
+  are never touched. Nothing else runs on the server: no tests, no test containers next to the
   hosted system.
 - **One at a time** — a run is never cancelled midway. Pushes that arrive meanwhile wait, and of
   those only the newest is built, tested and deployed.
@@ -60,9 +70,8 @@ GitHub, so this opens nothing on the computer.
   deployed only from the runner's checkout, never from a development checkout. That path contains
   the repository's name but not its owner, so the repository can move to another account but is
   never renamed.
-- **Only while signed in** — the runner needs Docker, which starts when the owner signs in. Until
-  then the deployment waits, just as the system itself is offline. The build and tests run
-  regardless.
+- **Only while the server runs** — while the server is off, the deployment waits, just as the system
+  itself is offline. The build and tests run regardless.
 - **Pull requests** — are built and tested on GitHub's own machines and are never deployed.
 
 ## What runs
@@ -75,7 +84,7 @@ GitHub, so this opens nothing on the computer.
 - **The infrastructure** — PostgreSQL, RabbitMQ and OpenBao, which holds the master key of the key
   store. RabbitMQ reports itself healthy once its ports accept connections, and every container
   that uses the broker starts only then when the system is deployed. After a restart of the
-  computer Docker starts every container at once, without that order: a service that finds the
+  server Docker starts every container at once, without that order: a service that finds the
   broker not yet ready may stop and is restarted until it does.
 - **The tools** — pgAdmin and the Aspire dashboard, each as a container of its own.
 
@@ -86,7 +95,7 @@ published, so the health endpoints answer only inside that network.
 ### OpenBao
 
 **OpenBao keeps the master key of the key store, and the key never leaves it.** It is set up once
-per computer, before the first deployment, and from then on starts with the rest of the system.
+per server, before the first deployment, and from then on starts with the rest of the system.
 
 - **Unseals itself** — OpenBao starts sealed and opens its storage with a seal key that lies on a
   volume of its own. It therefore comes back after a restart without the owner.
@@ -128,8 +137,8 @@ down and do not depend on the name `aspire deploy` gives the project:
 ### Secrets
 
 The hosted system has passwords of its own, separate from those of the development run. They are
-chosen when deploying for the first time. `aspire deploy` keeps them on the computer, readable only
-by the owner's Windows account, because every redeployment needs them, and the owner keeps them in
+chosen when deploying for the first time. `aspire deploy` keeps them on the server, readable only
+by the owner's account, because every redeployment needs them, and the owner keeps them in
 a password manager as well. They are never committed and never copied into a backup.
 
 People's secret for the [pseudonyms of authenticated identities](./domains/people.md#authenticated-identity)
@@ -143,35 +152,54 @@ its migration worker, are four more. The master key
 of the key store is not among the parameters: it is created inside OpenBao and never handed out, so
 no parameter, backup or password manager holds it.
 
-OpenBao's own secrets are kept only in the password manager, never on the computer outside OpenBao's
+OpenBao's own secrets are kept only in the password manager, never on the server outside OpenBao's
 volumes: its seal key, the recovery key it hands out at initialization, the private key of its CA
 and the credentials of the AppRole `vitalsync-admin`. The seal key is the most precious of them.
 Together with a snapshot of OpenBao it is the master key, and without it no snapshot can be opened,
 so losing it together with OpenBao's storage makes every encrypted personal field unreadable for
 good. The credentials of the backup's AppRole are the one exception: the scheduled backup needs
-them, so they lie in a file on the computer, readable only by the owner's Windows account, and in
+them, so they lie in a file on the server, readable only by the owner's account, and in
 the password manager.
 
 ## How the owner reaches it
 
-**Every published port is bound to the computer's loopback address, and Tailscale is the only way
-in from another device.** The computer and the owner's devices form a private Tailscale network.
-Tailscale Serve terminates HTTPS on the computer with a certificate for its name in that network and
+**Every published port is bound to the server's loopback address, and Tailscale is the only way
+in from another device.** The server and the owner's devices form a private Tailscale network.
+Tailscale Serve terminates HTTPS on the server with a certificate for its name in that network and
 forwards each address to a loopback port.
 
 - **Nothing is public** — no port is opened on the home router, and Tailscale Funnel, which would
   publish an address to the internet, is not used.
 - **At home as well** — a device in the home network that is not part of the Tailscale network
-  cannot reach the system. On the computer itself the loopback ports work directly.
-- **A stable address** — the address is the computer's name in the Tailscale network, which does not
+  cannot reach the system. On the server itself the loopback ports work directly.
+- **A stable address** — the address is the server's name in the Tailscale network, which does not
   change between restarts.
-- **A public name** — the certificate makes the computer's full name in the Tailscale network
+- **A public name** — the certificate makes the server's full name in the Tailscale network
   visible in the public Certificate Transparency logs, so that name is chosen with that in mind,
   before the first certificate is issued.
 
 The application has the default HTTPS port; the dashboard, pgAdmin and the RabbitMQ management
 interface each have a port of their own. The addresses are listed in the
-[operations guide](../tools/hosting/README.md#addresses).
+[operations guide](../tools/hosting/access.md#addresses).
+
+## How the owner manages it
+
+**The owner manages the server over SSH from a management computer, which is also the development
+computer.**
+
+- **Two ways in** — SSH answers in the home network and through Tailscale, so the server can be
+  managed from anywhere the tailnet reaches. SSH is not published on the home router either.
+- **A key per computer** — every management computer signs in with an SSH key of its own, registered
+  on the server. Retiring a computer removes its key and leaves every other one untouched.
+- **Keys only** — SSH accepts no password and no sign-in as oot, so a guessed or leaked password
+  does not open the server. The password of the owner's account signs in only at the server's
+  console, which stays the way in if every key is lost.
+- **Replaceable** — the server depends on no particular management computer, and the management
+  computer holds nothing the hosted system needs: the parameters are kept on the server and in the
+  password manager, the code on GitHub. Setting one up and retiring one are described in the
+  [operations guide](../tools/hosting/management-computer.md).
+- **No deployments from it** — the system is still deployed only through the pipeline, on the
+  server's runner. The management computer's checkout is for development.
 
 ## Who can reach what
 
@@ -199,7 +227,8 @@ before it counts.**
 - **What** — one dump per database, the server's roles, and a manifest listing every database and
   its table counts. Each dump is read back once before it is kept, and an interrupted run never
   leaves something that looks like a backup.
-- **Where** — in a folder outside the Docker volumes, so losing a volume does not lose its backups.
+- **Where** — in a folder outside the Docker volumes, on the server's system SSD while the volumes
+  lie on its data SSD, so losing a volume or the data SSD does not lose its backups.
 - **How long** — a backup is removed once it is older than 30 days, regardless of how many backups
   exist. Personal data that was [erased](./patterns.md#erasing-personal-data) therefore survives in
   a backup for at most 30 days.
@@ -240,8 +269,9 @@ before it counts.**
 - **The broker** — its volume is not backed up. Integration events leave a service through its
   outbox, which lives in that service's database, so the databases are what has to survive. This
   is to be confirmed once real messages flow.
-- **Schedule** — backups are meant to run once a day as a scheduled task on the computer, and so is
-  the rotation of OpenBao's audit log.
+- **Schedule** — a systemd timer on the server runs the backup every night, before the server's
+  automatic updates, and a second one rotates OpenBao's audit log right after it. A run the server
+  missed while it was off follows when it starts again.
 
 ## Monitoring
 
@@ -258,7 +288,7 @@ the same major and minor version as the AppHost's Aspire packages.
   while the owner watches the system live. Telemetry stays self-hosted: logs can carry personal
   health data, so it is never sent to a hosted service, and the dashboard's own usage telemetry is
   switched off.
-- **Outages** — the dashboard runs on the computer it watches, so it cannot report that the computer
+- **Outages** — the dashboard runs on the server it watches, so it cannot report that the server
   itself is down. There is deliberately no check from outside: it would bring in another provider
   for little gain while the owner is the only user.
 
@@ -271,22 +301,22 @@ the same major and minor version as the AppHost's Aspire packages.
   system, and the containers talk to each other only inside the container network.
 - **Volumes with fixed names** — the reason is described in
   [Technologies](./technologies.md#net-aspire).
-- **OpenBao on the same computer** — as a container in the same Compose project, it keeps the master
-  key out of every dump and backup of the key store, though not from whoever takes over the computer
+- **OpenBao on the same server** — as a container in the same Compose project, it keeps the master
+  key out of every dump and backup of the key store, though not from whoever takes over the server
   itself.
 - **A seal key on a volume** — OpenBao unseals itself with a static seal key, so the system comes
-  back after a restart without the owner. Whoever can read the computer's volumes therefore holds
+  back after a restart without the owner. Whoever can read the server's volumes therefore holds
   the master key as well; a snapshot on its own, as in a backup, does not.
-- **No swap** — the computer runs without swap, so nothing OpenBao holds in memory is written to
+- **No swap** — the server runs without swap, so nothing OpenBao holds in memory is written to
   disk. OpenBao no longer locks its memory itself.
 - **No container registry** — the images are built where they run.
-- **A runner on the computer itself, for the deployment only** — GitHub's own machines could only
-  deploy if the computer were reachable from the internet. A runner on the computer deploys without
+- **A runner on the server itself, for the deployment only** — GitHub's own machines could only
+  deploy if the server were reachable from the internet. A runner on the server deploys without
   that, and it is free. Building and testing stay on GitHub's machines: the tests start containers
-  of their own, which would otherwise compete with the hosted system for the computer's Docker and
-  ports, and the build and tests keep running while the computer is off.
+  of their own, which would otherwise compete with the hosted system for the server's Docker and
+  ports, and the build and tests keep running while the server is off.
 - **A public repository** — a pull request from a fork could otherwise change a workflow so that it
-  runs on the computer. Workflows of outside contributors therefore wait for the owner's approval,
+  runs on the server. Workflows of outside contributors therefore wait for the owner's approval,
   and the `production` environment accepts deployments from `main` only. The pipeline's logs are
   public as well, so it never prints anything of the hosted system: no container logs and no
   parameters.

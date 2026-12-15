@@ -16,7 +16,7 @@ entered only when its trigger is met, and each one keeps everything the previous
   project's own domain.
 - **Stage 3 — VitalSync's own login.** The target state.
 
-Throughout all three stages the system runs on the owner's own computer, and Tailscale stays in
+Throughout all three stages the system runs on the owner's own server, and Tailscale stays in
 place as the owner's private way into it.
 
 ## Stage 2 — public, through Cloudflare Tunnel and Cloudflare Access
@@ -24,7 +24,7 @@ place as the owner's private way into it.
 **Trigger** — the first service is complete and tested.
 
 **VitalSync becomes reachable from the internet, but only for people the owner lets in.** The
-computer opens an outbound tunnel to Cloudflare, so the home router still exposes no port and the
+server opens an outbound tunnel to Cloudflare, so the home router still exposes no port and the
 home address stays hidden. Cloudflare Access sits in front of every public address and admits only
 the email addresses the owner has approved.
 
@@ -55,7 +55,6 @@ the email addresses the owner has approved.
 Stage 1 accepts some limits because the owner is the only user. Once other people depend on the
 system, each is decided again:
 
-- **Restarts** — the system is offline after a Windows restart until the owner signs in.
 - **The dashboard's telemetry endpoint** — it accepts telemetry without a key. It is still not
   published, but whether it should require an API key is decided here.
 - **The dashboard's login** — its browser token changes whenever the container starts. A fixed
@@ -112,9 +111,9 @@ the circle that can reach it — applies in every stage:
 
 ## After Stage 3
 
-**Hosting is evaluated again once Stage 3 is reached.** Running on the owner's own computer is the
+**Hosting is evaluated again once Stage 3 is reached.** Running on the owner's own server is the
 starting point, not a commitment. One conceivable direction is to run production in the cloud — on
-Azure, for example — while the Cloudflare setup on the own computer becomes the test environment.
+Azure, for example — while the Cloudflare setup on the own server becomes the test environment.
 
 That evaluation also covers monitoring, since a cloud platform brings its own tooling. Durable
 telemetry is decided there, under the rule that telemetry is never sent to a third-party telemetry

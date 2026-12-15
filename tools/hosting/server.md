@@ -1,0 +1,527 @@
+# Setting up the server
+
+Part of the [operations guide](./README.md), whose conventions apply to every command here.
+
+## The server
+
+The server hosts more than VitalSync, so its base setup may be in place already. Each step below
+ends with a check; where the check passes already, the step is skipped, so that no setting and no
+firewall rule exists twice.
+
+### Installing Debian
+
+1. Install Debian 13 without a desktop, with only **SSH server** and **standard system utilities**
+   among the software to install.
+2. Leave the root password empty, so that the owner's account receives `sudo`. Keep the account's
+   password in the password manager; it is needed for `sudo` and to sign in at the console.
+3. Note the server's address in the home network, shown by `ip -4 addr`, and reserve it for the
+   server in the router, so that the SSH alias of the management computer keeps working.
+
+### Tools and time zone
+
+The time zone is `Europe/Zurich`, because the systemd timers of the
+[schedule](./backup-and-restore.md#the-schedule) run on local time.
+
+```bash
+sudo apt install -y git curl ca-certificates
+```
+
+```bash
+sudo timedatectl set-timezone Europe/Zurich
+```
+
+`timedatectl` shows `Time zone: Europe/Zurich`.
+
+### The home folder
+
+The owner's home folder holds the backups, the backup's login and the kept parameters of
+`aspire deploy`, so only the owner's account may read it:
+
+```bash
+chmod 700 ~
+```
+
+`stat -c %a ~` prints `700`.
+
+### The data SSD
+
+Docker keeps its volumes on a second SSD, mounted at `/srv`. It is mounted with the option `nofail`,
+so that the server still starts and stays reachable over SSH if the data SSD fails; Docker then
+stays stopped, see [Docker Engine](#docker-engine).
+
+1. Find the SSD. `<disk>` is its name, such as `nvme1n1` or `sdb`, and `<partition>` the name of
+   its partition, such as `nvme1n1p1` or `sdb1`:
+
+```bash
+lsblk -o NAME,SIZE,MODEL,FSTYPE,MOUNTPOINTS
+```
+
+2. A new SSD gets one partition with an `ext4` file system. This erases the SSD, so check the name
+   twice:
+
+```bash
+sudo parted -s /dev/<disk> mklabel gpt mkpart data ext4 0% 100%
+```
+
+```bash
+sudo mkfs.ext4 -L data /dev/<partition>
+```
+
+3. Mount it at `/srv` by its UUID, now and after every restart:
+
+```bash
+echo "UUID=$(sudo blkid -s UUID -o value /dev/<partition>) /srv ext4 defaults,noatime,nofail 0 2" | sudo tee -a /etc/fstab
+```
+
+```bash
+sudo systemctl daemon-reload
+```
+
+```bash
+sudo mount /srv
+```
+
+`findmnt /srv` shows the partition, and `grep ' /srv ' /etc/fstab` shows the line with `nofail`.
+
+### Automatic updates
+
+`unattended-upgrades` installs the updates at 03:00 and restarts the server at 04:00 when an update
+needs it, after the backup at 02:00 and the rotation of the audit log at 02:30.
+
+```bash
+sudo apt install -y unattended-upgrades
+```
+
+```bash
+sudo dpkg-reconfigure -plow unattended-upgrades
+```
+
+```bash
+sudo tee /etc/apt/apt.conf.d/52unattended-upgrades-reboot > /dev/null <<'EOF'
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "04:00";
+EOF
+```
+
+```bash
+sudo mkdir -p /etc/systemd/system/apt-daily-upgrade.timer.d
+```
+
+```bash
+sudo tee /etc/systemd/system/apt-daily-upgrade.timer.d/override.conf > /dev/null <<'EOF'
+[Timer]
+OnCalendar=
+OnCalendar=*-*-* 03:00
+RandomizedDelaySec=0
+EOF
+```
+
+```bash
+sudo systemctl daemon-reload
+```
+
+`systemctl list-timers apt-daily-upgrade.timer` shows the next run at 03:00. The sections below
+add the repositories of Docker and of Microsoft to the updates.
+
+### The firewall
+
+The firewall admits SSH and everything that arrives through Tailscale, which is where Tailscale
+Serve receives the requests for the [addresses](./access.md#addresses). Every port of the hosted
+system is bound to the loopback address, so it needs no rule of its own, and the ports Docker
+publishes, which bypass the firewall, are not reachable from the network either. `limit` admits
+SSH but turns away an address that opens many connections within a short time.
+
+```bash
+sudo apt install -y ufw
+```
+
+```bash
+sudo ufw default deny incoming
+```
+
+```bash
+sudo ufw default allow outgoing
+```
+
+```bash
+sudo ufw limit OpenSSH
+```
+
+```bash
+sudo ufw allow in on tailscale0
+```
+
+```bash
+sudo ufw enable
+```
+
+`sudo ufw status verbose` shows `deny (incoming)`, `OpenSSH` with `LIMIT IN` and `tailscale0`
+with `ALLOW IN`.
+
+### SSH with keys only
+
+SSH accepts only the keys of the management computers. First set up a management computer and
+register its key, as described under
+[Setting up a management computer](./management-computer.md#setting-up-a-management-computer), and
+check that `ssh home-server` signs in without asking for a password. Only then switch off the
+password, or the server can be reached only at its console. Besides the password and `root`, the
+file turns away a connection after three failed attempts and forwards no graphical programs, which
+a server without a desktop does not need:
+
+```bash
+sudo tee /etc/ssh/sshd_config.d/20-hardening.conf > /dev/null <<EOF
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+PubkeyAuthentication yes
+MaxAuthTries 3
+X11Forwarding no
+AllowUsers $USER
+EOF
+```
+
+`cat /etc/ssh/sshd_config.d/20-hardening.conf` shows these seven lines, with the owner's account
+after `AllowUsers`. Where they are there already, this step is skipped.
+
+```bash
+sudo sshd -t
+```
+
+```bash
+sudo systemctl reload ssh
+```
+
+Keep the SSH session open and check from the management computer, in a new window, that the key
+still signs in and that the password is refused with `Permission denied (publickey)`:
+
+```powershell
+ssh home-server "echo ok"
+```
+
+```powershell
+ssh -o PubkeyAuthentication=no home-server
+```
+
+The password of the owner's account still signs in at the server's console.
+
+## ICU
+
+.NET needs the ICU library:
+
+```bash
+sudo apt install -y libicu76
+```
+
+## No swap
+
+OpenBao holds the master key in memory, so the server runs without swap. Switch it off, and remove
+it from `/etc/fstab` so that it stays off after a restart:
+
+```bash
+sudo swapoff -a
+```
+
+```bash
+sudo sed -i '/\sswap\s/d' /etc/fstab
+```
+
+```bash
+sudo swapon --show
+```
+
+It prints nothing.
+
+## Docker Engine
+
+Docker Engine from Docker's own repository, together with the Compose plugin that `aspire deploy`
+uses.
+
+```bash
+sudo install -m 0755 -d /etc/apt/keyrings
+```
+
+```bash
+sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+```
+
+```bash
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+```
+
+```bash
+sudo tee /etc/apt/sources.list.d/docker.sources > /dev/null <<'EOF'
+Types: deb
+URIs: https://download.docker.com/linux/debian
+Suites: trixie
+Components: stable
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+```
+
+```bash
+sudo apt update
+```
+
+```bash
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+```
+
+```bash
+sudo usermod -aG docker "$USER"
+```
+
+Close the SSH session and open a new one, so the group applies, then check:
+
+```bash
+docker run --rm hello-world
+```
+
+Keep Docker's data on the data SSD, limit the size of the container logs, and let the containers
+keep running while Docker itself is updated. This has to happen before any volume is created: a
+volume created earlier stays where it was.
+
+```bash
+sudo tee /etc/docker/daemon.json > /dev/null <<'EOF'
+{
+  "data-root": "/srv/docker",
+  "log-driver": "json-file",
+  "log-opts": { "max-size": "10m", "max-file": "3" },
+  "live-restore": true
+}
+EOF
+```
+
+Start Docker only once `/srv` is mounted. Otherwise, if the data SSD is missing, Docker would
+start on an empty `/srv/docker` on the system SSD, without the volumes:
+
+```bash
+sudo mkdir -p /etc/systemd/system/docker.service.d
+```
+
+```bash
+sudo tee /etc/systemd/system/docker.service.d/srv.conf > /dev/null <<'EOF'
+[Unit]
+RequiresMountsFor=/srv
+EOF
+```
+
+```bash
+sudo systemctl daemon-reload
+```
+
+```bash
+sudo systemctl restart docker
+```
+
+```bash
+systemctl show docker -p RequiresMountsFor
+```
+
+It prints `RequiresMountsFor=/srv`.
+
+```bash
+docker info --format '{{.DockerRootDir}}'
+```
+
+It prints `/srv/docker`. Then remove what the test above left in the old location:
+
+```bash
+test "$(docker info --format '{{.DockerRootDir}}')" = /srv/docker && sudo rm -rf /var/lib/docker
+```
+
+Include Docker in the server's automatic updates:
+
+```bash
+sudo tee /etc/apt/apt.conf.d/53unattended-upgrades-docker > /dev/null <<'EOF'
+Unattended-Upgrade::Origins-Pattern {
+  "origin=Docker,codename=${distro_codename}";
+};
+EOF
+```
+
+```bash
+sudo unattended-upgrade --dry-run --debug 2>&1 | head -n 5
+```
+
+The allowed origins now list `origin=Docker` as well.
+
+## The runner's checkout
+
+The tools below read their versions from the repository, so it is cloned first, directly into the
+runner's checkout. The runner reuses this clone for its jobs.
+
+```bash
+git clone https://github.com/gaweCodes/VitalSync.git ~/actions-runner/_work/VitalSync/VitalSync
+```
+
+## .NET SDK
+
+The SDK pinned in `global.json`, installed into the owner's home folder:
+
+```bash
+curl -fsSL https://dot.net/v1/dotnet-install.sh -o ~/dotnet-install.sh
+```
+
+```bash
+bash ~/dotnet-install.sh --jsonfile ~/actions-runner/_work/VitalSync/VitalSync/global.json --install-dir ~/.dotnet
+```
+
+Put the SDK and the Aspire CLI on the `PATH` of every session:
+
+```bash
+cat >> ~/.bashrc <<'EOF'
+export DOTNET_ROOT="$HOME/.dotnet"
+export PATH="$PATH:$HOME/.dotnet:$HOME/.dotnet/tools:$HOME/.aspire/bin"
+EOF
+```
+
+```bash
+source ~/.bashrc
+```
+
+```bash
+dotnet --version
+```
+
+When `global.json` moves to a newer SDK, run the same `dotnet-install.sh` command again.
+
+## Aspire CLI
+
+The Aspire CLI at the major and minor Aspire version in `Directory.Packages.props`, from Aspire's
+install script, which puts it into `~/.aspire/bin`. A patch release of the packages does not
+require a newer CLI. Setting up only the bundle, as the CI pipeline does, is not enough here: it
+leaves no `aspire` command for `aspire deploy`.
+
+```bash
+cd ~/actions-runner/_work/VitalSync/VitalSync
+```
+
+```bash
+version="$(sed -n 's/.*Include="Aspire.Hosting.AppHost" Version="\([^"]*\)".*/\1/p' Directory.Packages.props)"
+```
+
+```bash
+curl -fsSL https://aspire.dev/install.sh | bash -s -- --version "$version" --skip-path
+```
+
+```bash
+aspire --version
+```
+
+`--skip-path` leaves `~/.bashrc` alone, which already puts `~/.aspire/bin` on the `PATH`.
+
+## PowerShell 7
+
+From Microsoft's package repository for Debian 13:
+
+```bash
+curl -fsSL https://packages.microsoft.com/config/debian/13/packages-microsoft-prod.deb -o ~/packages-microsoft-prod.deb
+```
+
+```bash
+sudo dpkg -i ~/packages-microsoft-prod.deb
+```
+
+```bash
+sudo apt update
+```
+
+```bash
+sudo apt install -y powershell
+```
+
+```bash
+pwsh --version
+```
+
+Include PowerShell in the server's automatic updates. Microsoft's repository is matched by its
+address, because its origin contains a space:
+
+```bash
+sudo tee /etc/apt/apt.conf.d/54unattended-upgrades-microsoft > /dev/null <<'EOF'
+Unattended-Upgrade::Origins-Pattern {
+  "site=packages.microsoft.com,codename=${distro_codename}";
+};
+EOF
+```
+
+```bash
+sudo unattended-upgrade --dry-run --debug 2>&1 | grep -m 1 packages.microsoft.com
+```
+
+The allowed origins now list `site=packages.microsoft.com` as well.
+
+## Tailscale
+
+1. Create a Tailscale account, signing in with an existing account of an identity provider. The
+   account owns the whole tailnet, so it is one that is kept long-term and protected with a second
+   factor.
+2. Install Tailscale on the server as tailscale.com describes it for Debian, and sign the server in
+   to the tailnet. Check with `tailscale status`. Tailscale runs as a system service, so the server
+   stays in the tailnet without anyone signed in.
+3. In the admin console:
+   - **Name the server** under Machines. The server hosts more than VitalSync, so it is named after
+     itself, `home-server`, not after the system. The name becomes the address, and with the first
+     certificate it appears in the public Certificate Transparency logs, so it is chosen before the
+     first Serve mapping is created.
+   - **Disable key expiry** for the server, so it does not drop out of the tailnet after a few
+     months.
+   - **Enable MagicDNS and HTTPS certificates** under DNS.
+4. Allow the owner's account to manage Tailscale Serve without `sudo`:
+
+```bash
+sudo tailscale set --operator="$USER"
+```
+
+5. Install Tailscale on every device that is to reach the system and sign in with the same account.
+
+## The pipeline
+
+The pipeline in `.github/workflows/deploy.yml` first builds and tests on GitHub's own machines, then
+runs its deployment job on a GitHub Actions runner on this server, in PowerShell 7. What it does and
+when is described in [Hosting](../../docs/hosting.md#how-a-change-reaches-it).
+
+1. In the repository's settings on GitHub, before the runner exists — every step below closes a way
+   for someone else's code to reach this server:
+   - **Actions → General** — under the approval for fork pull request workflows, choose
+     **Require approval for all external contributors**. A pull request can change a workflow to
+     run on this runner, so it must never run without approval.
+   - **Actions → General** — allow only actions created by GitHub, and keep the workflow
+     permissions at reading the repository contents.
+   - **Environments** — create the environment `production`. Under deployment branches choose
+     **Selected branches and tags** and add `main`. Create it before the first run; a run that
+     names a missing environment creates it without that restriction.
+2. Under **Actions → Runners → New self-hosted runner**, choose **Linux** and **x64**, and run the
+   download steps shown there in `~/actions-runner`, in an SSH session in which `dotnet`, `aspire`,
+   `docker`, `pwsh` and `git` are found. The runner keeps that session's `PATH`.
+3. Configure it with the token shown on that page, then answer its questions:
+
+```bash
+cd ~/actions-runner
+```
+
+```bash
+./config.sh --url https://github.com/gaweCodes/VitalSync --token <token>
+```
+
+   - **Runner name** — the server's name.
+   - **Additional labels** — `vitalsync`. The pipeline runs only on a runner with this label, next
+     to the labels `self-hosted`, `linux` and `x64` the runner adds on its own.
+   - **Work folder** — keep `_work`. The runner checks the repository out into
+     `~/actions-runner/_work/VitalSync/VitalSync`, and the deployment depends on that path.
+
+4. Install and start it as a service under the owner's account, which is in the `docker` group:
+
+```bash
+sudo ./svc.sh install "$USER"
+```
+
+```bash
+sudo ./svc.sh start
+```
+
+```bash
+sudo ./svc.sh status
+```
+
+5. Check that the runner appears as **Idle** under **Actions → Runners**.

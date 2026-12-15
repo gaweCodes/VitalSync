@@ -67,7 +67,7 @@ CLI installed, `aspire run` from the repository root starts the same AppHost.
 The development run needs three secret parameters of its own, kept in the AppHost's user secrets:
 the master key of the key store and People's pseudonym secret, each 32 random bytes in Base64 and
 never the same, and the secret's version `1`. The
-[operations guide](./tools/hosting/README.md#first-deployment) shows how to create the random
+[operations guide](./tools/hosting/deploying.md#first-deployment) shows how to create the random
 values.
 
 ```bash

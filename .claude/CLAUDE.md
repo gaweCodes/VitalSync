@@ -47,8 +47,8 @@ Package versions are managed centrally in `Directory.Packages.props`: a `.csproj
 SDK; Dependabot enforces it, and the rules are in `docs/technologies.md`.
 
 Every push to `main` is built and tested by `.github/workflows/build.yml`; one that changes more
-than Markdown is then deployed by `.github/workflows/deploy.yml` on the hosting computer, whose steps
-run in Windows PowerShell 5.1 — see `docs/hosting.md`.
+than Markdown is then deployed by `.github/workflows/deploy.yml` on the Linux server that hosts the
+system, whose steps run in PowerShell 7 (`pwsh`) — see `docs/hosting.md`.
 
 ## Repository map
 

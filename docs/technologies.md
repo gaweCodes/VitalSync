@@ -192,7 +192,7 @@ documentation describes what VitalSync does with it, not how it works inside.
 
 **OpenBao holds the master key of the key store in the hosted system.** It is the open-source fork of
 HashiCorp Vault under the Linux Foundation, licensed under MPL 2.0, and runs as one more container on
-the hosting computer, so no key leaves the computer for a cloud service. Thessera brings the adapter
+the hosting server, so no key leaves the server for a cloud service. Thessera brings the adapter
 for its transit engine, which encrypts and decrypts the keys of the key store without ever handing
 out the master key itself.
 
