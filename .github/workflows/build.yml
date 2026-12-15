@@ -4,6 +4,10 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      self-hosted:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -14,17 +18,19 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.self-hosted && fromJSON('["self-hosted","linux","vitalsync"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@v7
 
       - uses: actions/setup-dotnet@v6
+        if: runner.environment == 'github-hosted'
         with:
           global-json-file: global.json
 
       - name: Install the Aspire CLI bundle
+        if: runner.environment == 'github-hosted'
         run: |
           version="$(sed -n 's/.*Include="Aspire.Hosting.AppHost" Version="\([^"]*\)".*/\1/p' Directory.Packages.props)"
           if [ -z "$version" ]; then
@@ -75,6 +81,9 @@ jobs:
           path: "TestResults/**"
           if-no-files-found: ignore
 
+      - name: Remember the existing containers
+        run: docker ps --all --quiet --no-trunc > "$RUNNER_TEMP/containers-before.txt"
+
       - name: Start the samples AppHost
         env:
           ASPIRE_ALLOW_UNSECURED_TRANSPORT: "true"
@@ -85,6 +94,10 @@ jobs:
 
       - name: Wait for both sample APIs
         run: |
+          new_containers() {
+            docker ps --all --no-trunc --format '{{.ID}} {{.Label "com.docker.compose.project"}}' \
+              | awk 'FILENAME == ARGV[1] { known[$1]; next } NF == 1 && !($1 in known) { print $1 }' "$RUNNER_TEMP/containers-before.txt" -
+          }
           for attempt in $(seq 1 100); do
             if curl -sk --max-time 3 https://localhost:54230/health > /dev/null \
               && curl -sk --max-time 3 https://localhost:54240/health > /dev/null; then
@@ -92,8 +105,10 @@ jobs:
               exit 0
             fi
             if [ $((attempt % 6)) -eq 0 ]; then
-              echo "Still waiting after ${attempt} attempts. Containers:"
-              docker ps --all --format '  {{.Names}} | {{.Image}} | {{.Status}}' || true
+              echo "Still waiting after ${attempt} attempts. Containers started by this run:"
+              for container in $(new_containers); do
+                docker inspect --format '  {{.Name}} | {{.Config.Image}} | {{.State.Status}}' "${container}" || true
+              done
             fi
             sleep 5
           done
@@ -135,21 +150,37 @@ jobs:
       - name: Diagnostics
         if: failure()
         run: |
+          new_containers() {
+            docker ps --all --no-trunc --format '{{.ID}} {{.Label "com.docker.compose.project"}}' \
+              | awk 'FILENAME == ARGV[1] { known[$1]; next } NF == 1 && !($1 in known) { print $1 }' "$RUNNER_TEMP/containers-before.txt" -
+          }
           echo "=== apphost.log ==="
           if [ -f apphost.log ]; then
             cat apphost.log
           else
             echo "apphost.log not found — the AppHost was never started (an earlier step failed)."
           fi
-          echo "=== docker ps --all ==="
-          docker ps --all || true
-          echo "=== docker images ==="
-          docker images || true
-          for container in $(docker ps --all --quiet 2> /dev/null); do
-            echo "=== docker logs $(docker inspect --format '{{.Name}} {{.Config.Image}} {{.State.Status}}' "${container}" 2> /dev/null) ==="
-            docker logs --tail 200 "${container}" 2>&1 || true
-          done
+          if [ "$RUNNER_ENVIRONMENT" = "github-hosted" ]; then
+            echo "=== docker images ==="
+            docker images || true
+          fi
+          if [ -f "$RUNNER_TEMP/containers-before.txt" ]; then
+            for container in $(new_containers); do
+              echo "=== docker logs $(docker inspect --format '{{.Name}} {{.Config.Image}} {{.State.Status}}' "${container}" 2> /dev/null) ==="
+              docker logs --tail 200 "${container}" 2>&1 || true
+            done
+          fi
 
       - name: Stop the samples AppHost
         if: always()
         run: kill "$(cat apphost.pid)" 2> /dev/null || true
+
+      - name: Remove the samples AppHost containers
+        if: always()
+        run: |
+          if [ ! -f "$RUNNER_TEMP/containers-before.txt" ]; then
+            exit 0
+          fi
+          docker ps --all --no-trunc --format '{{.ID}} {{.Label "com.docker.compose.project"}}' \
+            | awk 'FILENAME == ARGV[1] { known[$1]; next } NF == 1 && !($1 in known) { print $1 }' "$RUNNER_TEMP/containers-before.txt" - \
+            | xargs --no-run-if-empty docker rm --force

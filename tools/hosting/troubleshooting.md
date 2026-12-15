@@ -43,7 +43,9 @@ docker compose -p <project> logs --tail 50 openbao
   which accepts telemetry without a key. It is not published and is reachable only inside the
   container network.
 - **The deployment job waits for a runner** — the server is off or the runner's service is stopped.
-  `systemctl status 'actions.runner.*'` shows the service; the run starts once it is back.
+  The build and tests of `main` wait with it, since they run on the same runner. Pull requests are
+  not affected. `systemctl status 'actions.runner.*'` shows the service; the run starts once it is
+  back.
 - **The pipeline does not find `dotnet`, `aspire`, `pwsh` or `docker`** — the runner keeps the
   `PATH` from when it was configured. Add the missing folder to the `.path` file in
   `~/actions-runner`, then restart the service with `sudo ./svc.sh stop` and `sudo ./svc.sh start`

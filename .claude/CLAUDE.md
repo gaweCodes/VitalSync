@@ -46,9 +46,10 @@ Package versions are managed centrally in `Directory.Packages.props`: a `.csproj
 **Only LTS releases of .NET**, and no package or compiler that needs a newer one than the pinned
 SDK; Dependabot enforces it, and the rules are in `docs/technologies.md`.
 
-Every push to `main` is built and tested by `.github/workflows/build.yml`; one that changes more
-than Markdown is then deployed by `.github/workflows/deploy.yml` on the Linux server that hosts the
-system, whose steps run in PowerShell 7 (`pwsh`) — see `docs/hosting.md`.
+Every push to `main` is built and tested by `.github/workflows/build.yml` on the hosting server's
+runner, and one that changes more than Markdown is then deployed by `.github/workflows/deploy.yml`
+on the same server, whose steps run in PowerShell 7 (`pwsh`); pull requests are built and tested by
+`build.yml` on GitHub's own machines — see `docs/hosting.md`.
 
 ## Repository map
 

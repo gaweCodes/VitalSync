@@ -477,9 +477,10 @@ sudo tailscale set --operator="$USER"
 
 ## The pipeline
 
-The pipeline in `.github/workflows/deploy.yml` first builds and tests on GitHub's own machines, then
-runs its deployment job on a GitHub Actions runner on this server, in PowerShell 7. What it does and
-when is described in [Hosting](../../docs/hosting.md#how-a-change-reaches-it).
+The pipeline in `.github/workflows/deploy.yml` runs on a GitHub Actions runner on this server: first
+the build and tests of `.github/workflows/build.yml`, then the deployment job, in PowerShell 7. What
+it does and when is described in [Hosting](../../docs/hosting.md#how-a-change-reaches-it). Pull
+requests never run here.
 
 1. In the repository's settings on GitHub, before the runner exists — every step below closes a way
    for someone else's code to reach this server:
@@ -525,3 +526,33 @@ sudo ./svc.sh status
 ```
 
 5. Check that the runner appears as **Idle** under **Actions → Runners**.
+6. Check that the runner's environment holds what the build and tests need, since the service
+   keeps the `PATH` and the variables from when it was installed:
+
+```bash
+cat ~/actions-runner/.path
+```
+
+```bash
+cat ~/actions-runner/.env
+```
+
+   - **`.path`** — must contain `~/.dotnet`, `~/.dotnet/tools` and `~/.aspire/bin`, written out as
+     absolute paths. If one is missing, write the `PATH` of a session in which `dotnet --version`
+     and `aspire --version` work into the file:
+
+```bash
+echo "$PATH" > ~/actions-runner/.path
+```
+
+   - **`.env`** — must contain the line `DOTNET_ROOT=/home/<owner>/.dotnet`. If it is missing, add it:
+
+```bash
+echo "DOTNET_ROOT=$HOME/.dotnet" >> ~/actions-runner/.env
+```
+
+   After any change, restart the service:
+
+```bash
+cd ~/actions-runner && sudo ./svc.sh stop && sudo ./svc.sh start
+```

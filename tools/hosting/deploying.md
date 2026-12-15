@@ -91,7 +91,7 @@ for service in web-frontend backend-for-frontend people-service nutrition-servic
 Each answers `Healthy`.
 
 7. On the management computer, start the pipeline once by hand and check that all of its jobs pass:
-   `ci` and `changes` on GitHub's machines, then `deploy` on the server. From then on every push to
+   `ci`, `changes` and `deploy`, all on the server. From then on every push to
    `main` that changes more than Markdown deploys on its own.
 
 ```powershell

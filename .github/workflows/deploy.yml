@@ -16,10 +16,15 @@ concurrency:
 jobs:
   ci:
     uses: ./.github/workflows/build.yml
+    with:
+      self-hosted: true
 
   changes:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, vitalsync]
     timeout-minutes: 5
+    defaults:
+      run:
+        shell: pwsh
     outputs:
       deploy: ${{ steps.decide.outputs.deploy }}
 
@@ -36,30 +41,42 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           AFTER: ${{ github.sha }}
         run: |
-          deploy=true
-          if [ "$EVENT_NAME" = "push" ]; then
-            deployed=""
-            deployments="$(gh api "repos/${REPOSITORY}/deployments?environment=production&per_page=100" --jq '.[] | "\(.id) \(.sha)"' || true)"
-            while read -r id sha; do
-              if [ -z "$id" ]; then
-                continue
-              fi
-              state="$(gh api "repos/${REPOSITORY}/deployments/${id}/statuses?per_page=1" --jq '.[0].state // ""' || true)"
-              if [ "$state" = "success" ]; then
-                deployed="$sha"
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
+          function Invoke-GitHubApi([string] $Path) {
+            try {
+              Invoke-RestMethod -Headers $headers -Uri "$env:GITHUB_API_URL/repos/$env:REPOSITORY/$Path"
+            } catch {
+              $null
+            }
+          }
+
+          $deploy = $true
+          if ($env:EVENT_NAME -eq 'push') {
+            $deployed = ''
+            foreach ($deployment in (Invoke-GitHubApi 'deployments?environment=production&per_page=100')) {
+              $statuses = @(Invoke-GitHubApi "deployments/$($deployment.id)/statuses?per_page=1")
+              if ($statuses[0].state -eq 'success') {
+                $deployed = $deployment.sha
                 break
-              fi
-            done <<< "$deployments"
-            echo "Last successful deployment: ${deployed:-none}"
-            if [ -n "$deployed" ] && git cat-file -e "${deployed}^{commit}" 2> /dev/null; then
-              changed="$(git diff --name-only "$deployed" "$AFTER")"
-              if ! grep -qv '\.md$' <<< "$changed"; then
-                deploy=false
-              fi
-            fi
-          fi
-          echo "deploy=${deploy}" >> "$GITHUB_OUTPUT"
-          echo "Deploy: ${deploy}"
+              }
+            }
+            Write-Output "Last successful deployment: $(if ($deployed) { $deployed } else { 'none' })"
+            if ($deployed) {
+              git cat-file -e "${deployed}^{commit}" 2> $null
+              $present = $LASTEXITCODE -eq 0
+              $global:LASTEXITCODE = 0
+              if ($present) {
+                $changed = @(git diff --name-only $deployed $env:AFTER)
+                if ($LASTEXITCODE -ne 0) {
+                  throw "git diff failed with exit code $LASTEXITCODE."
+                }
+                $deploy = $changed.Count -eq 0 -or @($changed | Where-Object { $_ -cnotmatch '\.md$' }).Count -gt 0
+              }
+            }
+          }
+          $answer = "$deploy".ToLowerInvariant()
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "deploy=$answer"
+          Write-Output "Deploy: $answer"
 
   deploy:
     needs: [ci, changes]
@@ -103,7 +120,7 @@ jobs:
       - name: Remove unused images
         run: |
           Import-Module ./tools/hosting/VitalSyncHosting.psm1
-          $prune = Invoke-Docker -Arguments @('image', 'prune', '--all', '--force') -AllowFailure
+          $prune = Invoke-Docker -Arguments @('image', 'prune', '--force') -AllowFailure
           if ($prune.ExitCode -eq 0) {
             Write-Output (($prune.Output -split [Environment]::NewLine) | Where-Object { $_ -like 'Total reclaimed space*' })
           } else {

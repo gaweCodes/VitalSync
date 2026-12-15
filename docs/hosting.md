@@ -40,11 +40,11 @@ Debian without a desktop and hosts more than VitalSync.
 
 ## How a change reaches it
 
-**Every push to `main` is built and tested on GitHub's own machines, and one that changes more than
-Markdown is then deployed on the server itself.** Only the deployment runs on the server. A GitHub
-Actions runner is installed there as a system service under the owner's account. GitHub announces
-the deployment, the runner fetches the job and runs it locally, in PowerShell 7. The runner only
-connects out to GitHub, so this opens nothing on the server.
+**Every push to `main` is built, tested and, when it changes more than Markdown, deployed on the
+server itself.** A GitHub Actions runner is installed there as a system service under the owner's
+account. GitHub announces the run, the runner fetches the jobs and runs them locally, the build and
+tests in bash and the deployment in PowerShell 7. The runner only connects out to GitHub, so this
+opens nothing on the server.
 
 - **What triggers it** — every push to `main` is built and tested, but deployed only when at least
   one file that is not Markdown differs from the commit of the last successful deployment. A push
@@ -54,15 +54,16 @@ connects out to GitHub, so this opens nothing on the server.
   that a push after a failed deployment deploys again. When there is no successful deployment to
   compare with, the change is deployed. The pipeline can also be started by hand, and then always
   deploys.
-- **Tests first, on GitHub** — the same Release build and tests as for a pull request,
-  on GitHub's own machines. The system is deployed only once all of them have passed; otherwise the
-  running system stays as it is.
+- **Tests first, on the server** — the same Release build and tests as for a pull request, run by
+  the runner on the server. They start containers of their own, so the pipeline starts only
+  containers it can tell from the hosted system's and removes only those; it never prints anything
+  of the hosted system and never touches a volume. The system is deployed only once all tests have
+  passed; otherwise the running system stays as it is.
 - **The deployment** — creates any volume a change has added, runs `aspire deploy` without asking
   anything, and then checks each hosted project's health endpoint from inside the container network.
-  Once all of them answer, it removes every image no container uses, since each deployment builds
-  new ones; images that development or the tests need again are simply downloaded again. Volumes
-  are never touched. Nothing else runs on the server: no tests, no test containers next to the
-  hosted system.
+  Once all of them answer, it removes every image without a name, which is what the previous builds
+  of the hosted projects become once a deployment replaces them. Named images stay, so the images
+  the tests need are not downloaded again. Volumes are never touched.
 - **One at a time** — a run is never cancelled midway. Pushes that arrive meanwhile wait, and of
   those only the newest is built, tested and deployed.
 - **From one checkout** — the Compose project's name and the kept parameters follow the path of the
@@ -70,9 +71,10 @@ connects out to GitHub, so this opens nothing on the server.
   deployed only from the runner's checkout, never from a development checkout. That path contains
   the repository's name but not its owner, so the repository can move to another account but is
   never renamed.
-- **Only while the server runs** — while the server is off, the deployment waits, just as the system
-  itself is offline. The build and tests run regardless.
-- **Pull requests** — are built and tested on GitHub's own machines and are never deployed.
+- **Only while the server runs** — while the server is off, nothing is built or deployed: the run
+  waits for the runner, just as the system itself is offline.
+- **Pull requests** — are built and tested on GitHub's own machines and never reach the server, so
+  no code from outside the repository runs there. They are never deployed.
 
 ## What runs
 
@@ -310,11 +312,12 @@ the same major and minor version as the AppHost's Aspire packages.
 - **No swap** — the server runs without swap, so nothing OpenBao holds in memory is written to
   disk. OpenBao no longer locks its memory itself.
 - **No container registry** — the images are built where they run.
-- **A runner on the server itself, for the deployment only** — GitHub's own machines could only
-  deploy if the server were reachable from the internet. A runner on the server deploys without
-  that, and it is free. Building and testing stay on GitHub's machines: the tests start containers
-  of their own, which would otherwise compete with the hosted system for the server's Docker and
-  ports, and the build and tests keep running while the server is off.
+- **A runner on the server itself** — GitHub's own machines could only deploy if the server were
+  reachable from the internet. A runner on the server deploys without that, and it is free. It
+  builds and tests `main` as well, so that one machine builds, tests and deploys a commit. The cost
+  is that the tests' containers share Docker and the ports with the hosted system, which the
+  pipeline guards against as described above, and that without a running server there is no CI for
+  `main`. Pull requests never run on the server, so no foreign code reaches it.
 - **A public repository** — a pull request from a fork could otherwise change a workflow so that it
   runs on the server. Workflows of outside contributors therefore wait for the owner's approval,
   and the `production` environment accepts deployments from `main` only. The pipeline's logs are
