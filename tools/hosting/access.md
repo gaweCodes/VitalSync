@@ -93,7 +93,14 @@ After setting up or changing anything around Tailscale:
 - **From outside** — on a phone with Wi-Fi off and Tailscale on, all four addresses open. In the
   application, switching between a few pages shows no reconnection notice.
 - **From the home network** — on a phone with Tailscale off,
-  `http://<server's home network address>:8080` does not load, nor do the other ports.
+  `http://<server's home network address>:8080` does not load, nor do the other ports. While the
+  pipeline runs, the server publishes no port beyond the loopback address either: this lists no
+  `0.0.0.0` and no `[::]`.
+
+```bash
+docker ps --format '{{.Names}} {{.Ports}}'
+```
+
 - **After a restart** — without anyone signing in, every container, every Serve mapping and the
   pgAdmin registration are back. `openbao` is `healthy`, unsealed on its own, and
   `sudo swapon --show` prints nothing. The dashboard has a new token and an empty history.

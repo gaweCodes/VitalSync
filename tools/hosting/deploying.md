@@ -103,8 +103,8 @@ gh workflow run deploy.yml --ref main
 Every push to `main` that changes more than Markdown is deployed by the pipeline. The pipeline takes
 no backup first; when a change is risky, take one by hand before pushing.
 
-To deploy without a push, start the pipeline by hand, from the **Actions** tab or on the
-management computer with:
+To deploy without a push, start the pipeline by hand on `main`, from the **Actions** tab or on the
+management computer with the command below. The server's runner refuses a run on any other branch.
 
 ```powershell
 gh workflow run deploy.yml --ref main

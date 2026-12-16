@@ -46,6 +46,10 @@ docker compose -p <project> logs --tail 50 openbao
   The build and tests of `main` wait with it, since they run on the same runner. Pull requests are
   not affected. `systemctl status 'actions.runner.*'` shows the service; the run starts once it is
   back.
+- **A job fails at once, at Set up runner, with "This runner serves only pushes to main"** — the
+  job-started hook refused the run, because it was started by hand on a branch other than `main`,
+  or a workflow asks for the server's runner on another event. Start it again on `main`; a branch
+  is built and tested through its pull request, on GitHub's machines.
 - **The pipeline does not find `dotnet`, `aspire`, `pwsh` or `docker`** — the runner keeps the
   `PATH` from when it was configured. Add the missing folder to the `.path` file in
   `~/actions-runner`, then restart the service with `sudo ./svc.sh stop` and `sudo ./svc.sh start`

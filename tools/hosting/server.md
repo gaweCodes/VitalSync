@@ -126,9 +126,11 @@ add the repositories of Docker and of Microsoft to the updates.
 ### The firewall
 
 The firewall admits SSH and everything that arrives through Tailscale, which is where Tailscale
-Serve receives the requests for the [addresses](./access.md#addresses). Every port of the hosted
-system is bound to the loopback address, so it needs no rule of its own, and the ports Docker
-publishes, which bypass the firewall, are not reachable from the network either. `limit` admits
+Serve receives the requests for the [addresses](./access.md#addresses). Every port Docker
+publishes is bound to the loopback address — the hosted system's by the AppHost, every other one,
+such as those of the tests' containers, by the default set under [Docker Engine](#docker-engine).
+So no port needs a rule of its own, and the ports Docker publishes, which bypass the firewall, are
+not reachable from the network either, not even while a build runs. `limit` admits
 SSH but turns away an address that opens many connections within a short time.
 
 ```bash
@@ -276,14 +278,19 @@ Close the SSH session and open a new one, so the group applies, then check:
 docker run --rm hello-world
 ```
 
-Keep Docker's data on the data SSD, limit the size of the container logs, and let the containers
-keep running while Docker itself is updated. This has to happen before any volume is created: a
-volume created earlier stays where it was.
+Keep Docker's data on the data SSD, limit the size of the container logs, publish every port that
+names no address on the loopback address, and let the containers keep running while Docker itself
+is updated. This has to happen before any volume is created: a volume created earlier stays where it
+was. The hosted system binds its ports to the loopback address itself; the containers the tests
+start, VitalSync's and those of every other repository built on this server, publish theirs without
+an address, and the ports Docker publishes bypass the firewall. Without `ip`, those would be
+reachable from every device in the home network while a build runs.
 
 ```bash
 sudo tee /etc/docker/daemon.json > /dev/null <<'EOF'
 {
   "data-root": "/srv/docker",
+  "ip": "127.0.0.1",
   "log-driver": "json-file",
   "log-opts": { "max-size": "10m", "max-file": "3" },
   "live-restore": true
@@ -323,7 +330,24 @@ It prints `RequiresMountsFor=/srv`.
 docker info --format '{{.DockerRootDir}}'
 ```
 
-It prints `/srv/docker`. Then remove what the test above left in the old location:
+It prints `/srv/docker`. Check that a port published without an address lands on the loopback
+address:
+
+```bash
+docker run --rm -d -p 80 --name loopback-check alpine:3 sleep 30
+```
+
+```bash
+docker port loopback-check
+```
+
+It prints only `80/tcp -> 127.0.0.1:<port>`, with no `0.0.0.0` and no `[::]`.
+
+```bash
+docker rm --force loopback-check
+```
+
+Then remove what `hello-world` left in the old location:
 
 ```bash
 test "$(docker info --format '{{.DockerRootDir}}')" = /srv/docker && sudo rm -rf /var/lib/docker
@@ -479,8 +503,13 @@ sudo tailscale set --operator="$USER"
 
 The pipeline in `.github/workflows/deploy.yml` runs on a GitHub Actions runner on this server: first
 the build and tests of `.github/workflows/build.yml`, then the deployment job, in PowerShell 7. What
-it does and when is described in [Hosting](../../docs/hosting.md#how-a-change-reaches-it). Pull
-requests never run here.
+it does and when is described in [Hosting](../../docs/hosting.md#how-a-change-reaches-it). Only
+pushes to `main` and runs started by hand on `main` run here; a job-started hook on the runner
+refuses everything else.
+
+Thessera's builds run on a second runner on this server, registered for Thessera's repository, in a
+folder of its own and with a label of its own, set up as Thessera's repository describes. Neither
+runner can take the other's jobs, but both share Docker, the CPU and the memory.
 
 1. In the repository's settings on GitHub, before the runner exists — every step below closes a way
    for someone else's code to reach this server:
@@ -555,4 +584,56 @@ echo "DOTNET_ROOT=$HOME/.dotnet" >> ~/actions-runner/.env
 
 ```bash
 cd ~/actions-runner && sudo ./svc.sh stop && sudo ./svc.sh start
+```
+
+7. Create the job-started hook. The runner runs it before every job and starts the job only if it
+   exits with 0. It admits a push to `main` and a run started by hand on `main`, and refuses a run
+   on any other branch, however it was started, before the job's first step. It lives outside the
+   runner's folder and the repository, so no branch can change it; a condition in a workflow could
+   not do the same, since a branch can change the workflow it lives in.
+
+```bash
+mkdir -p ~/runner-hooks
+```
+
+```bash
+tee ~/runner-hooks/vitalsync-job-started.sh > /dev/null <<'EOF'
+case "${GITHUB_EVENT_NAME:-}:${GITHUB_REF:-}" in
+  push:refs/heads/main | workflow_dispatch:refs/heads/main) exit 0 ;;
+esac
+echo "This runner serves only pushes to main and runs started by hand on main, not ${GITHUB_EVENT_NAME:-?} on ${GITHUB_REF:-?}." >&2
+exit 1
+EOF
+```
+
+```bash
+chmod 755 ~/runner-hooks/vitalsync-job-started.sh
+```
+
+   Check it: the first command prints `0`, the second the refusal and `1`.
+
+```bash
+GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/main bash ~/runner-hooks/vitalsync-job-started.sh; echo $?
+```
+
+```bash
+GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REF=refs/heads/feature bash ~/runner-hooks/vitalsync-job-started.sh; echo $?
+```
+
+   Register it with the runner and restart the service:
+
+```bash
+grep -q '^ACTIONS_RUNNER_HOOK_JOB_STARTED=' ~/actions-runner/.env || echo "ACTIONS_RUNNER_HOOK_JOB_STARTED=$HOME/runner-hooks/vitalsync-job-started.sh" >> ~/actions-runner/.env
+```
+
+```bash
+cd ~/actions-runner && sudo ./svc.sh stop && sudo ./svc.sh start
+```
+
+8. On the management computer, start `deploy` by hand on a branch other than `main`. Both of its
+   jobs on the server, `ci` and `changes`, fail at **Set up runner** with the refusal, and nothing
+   else runs. Delete the branch afterwards.
+
+```powershell
+gh workflow run deploy.yml --ref <branch>
 ```

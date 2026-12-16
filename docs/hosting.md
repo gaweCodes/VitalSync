@@ -34,7 +34,8 @@ Debian without a desktop and hosts more than VitalSync.
   starting on empty volumes, while the server itself still starts and stays reachable. Images and
   container layers stay on the system SSD; they can be built or downloaded again.
 - **No firewall openings** — the server's firewall admits SSH and what arrives through Tailscale.
-  Every published port is bound to the loopback address, so none of them needs a rule of its own.
+  Every port Docker publishes is bound to the loopback address, the hosted system's and, while a
+  build runs, those of the tests' containers as well, so none of them needs a rule of its own.
 - **Not tied to the server** — moving the system to another server means deploying it there and
   restoring the newest backup. Nothing in the repository names the server.
 
@@ -52,12 +53,15 @@ opens nothing on the server.
   Markdown is checked too, for comments in prose and code examples. Comparing with the last
   successful deployment rather than the previous push means that a change is never skipped, and
   that a push after a failed deployment deploys again. When there is no successful deployment to
-  compare with, the change is deployed. The pipeline can also be started by hand, and then always
-  deploys.
+  compare with, the change is deployed. The pipeline can also be started by hand, on `main` only,
+  and then always deploys: for the first deployment on a server, or to deploy again after the
+  server was rebuilt.
 - **Tests first, on the server** — the same Release build and tests as for a pull request, run by
   the runner on the server. They start containers of their own, so the pipeline starts only
   containers it can tell from the hosted system's and removes only those; it never prints anything
-  of the hosted system and never touches a volume. The system is deployed only once all tests have
+  of the hosted system and never touches a volume. Containers that Testcontainers starts remove
+  themselves, so the pipeline leaves them alone as well, and with them those of another
+  repository's run on the same server. The system is deployed only once all tests have
   passed; otherwise the running system stays as it is.
 - **The deployment** — creates any volume a change has added, runs `aspire deploy` without asking
   anything, and then checks each hosted project's health endpoint from inside the container network.
@@ -75,6 +79,17 @@ opens nothing on the server.
   waits for the runner, just as the system itself is offline.
 - **Pull requests** — are built and tested on GitHub's own machines and never reach the server, so
   no code from outside the repository runs there. They are never deployed.
+- **Only `main` on the server** — a hook on the server's runner starts a job only for a push to
+  `main` or a run started by hand on `main`. A run on any other branch fails before its first step,
+  however it was started, so no unreviewed code runs on the computer that hosts the system. The
+  hook lives on the server, outside the repository, because a condition in a workflow lives in the
+  very file a branch can change. `build.yml` can still be started by hand on its own, on any
+  branch: it then runs on GitHub's own machines, which is the one way to build while the server is
+  off.
+- **A second runner** — Thessera's builds of `main` and its releases run on a runner of their own
+  on the same server. The two repositories' runs are not serialised: they share Docker, the CPU and
+  the memory, and each leaves the other's containers alone. Their test containers publish their
+  ports on the loopback address too, so the home network reaches nothing while a build runs.
 
 ## What runs
 
@@ -317,7 +332,8 @@ the same major and minor version as the AppHost's Aspire packages.
   builds and tests `main` as well, so that one machine builds, tests and deploys a commit. The cost
   is that the tests' containers share Docker and the ports with the hosted system, which the
   pipeline guards against as described above, and that without a running server there is no CI for
-  `main`. Pull requests never run on the server, so no foreign code reaches it.
+  `main`. Only `main` runs on the server, enforced on the server itself, so neither foreign nor
+  unreviewed code reaches it.
 - **A public repository** — a pull request from a fork could otherwise change a workflow so that it
   runs on the server. Workflows of outside contributors therefore wait for the owner's approval,
   and the `production` environment accepts deployments from `main` only. The pipeline's logs are
