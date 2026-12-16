@@ -283,14 +283,19 @@ names no address on the loopback address, and let the containers keep running wh
 is updated. This has to happen before any volume is created: a volume created earlier stays where it
 was. The hosted system binds its ports to the loopback address itself; the containers the tests
 start, VitalSync's and those of every other repository built on this server, publish theirs without
-an address, and the ports Docker publishes bypass the firewall. Without `ip`, those would be
-reachable from every device in the home network while a build runs.
+an address, and the ports Docker publishes bypass the firewall. Without the loopback address as the
+default, those would be reachable from every device in the home network while a build runs. `ip`
+sets it for Docker's default network, `default-network-opts` for every network created later, such
+as those the tests create.
 
 ```bash
 sudo tee /etc/docker/daemon.json > /dev/null <<'EOF'
 {
   "data-root": "/srv/docker",
   "ip": "127.0.0.1",
+  "default-network-opts": {
+    "bridge": { "com.docker.network.bridge.host_binding_ipv4": "127.0.0.1" }
+  },
   "log-driver": "json-file",
   "log-opts": { "max-size": "10m", "max-file": "3" },
   "live-restore": true
@@ -331,21 +336,32 @@ docker info --format '{{.DockerRootDir}}'
 ```
 
 It prints `/srv/docker`. Check that a port published without an address lands on the loopback
-address:
+address, in Docker's default network and in a network created afterwards:
 
 ```bash
-docker run --rm -d -p 80 --name loopback-check alpine:3 sleep 30
+docker network create loopback-check
 ```
 
 ```bash
-docker port loopback-check
+docker run -d -p 80 --name loopback-check-default alpine:3 sleep 300
 ```
-
-It prints only `80/tcp -> 127.0.0.1:<port>`, with no `0.0.0.0` and no `[::]`.
 
 ```bash
-docker rm --force loopback-check
+docker run -d -p 80 --network loopback-check --name loopback-check-created alpine:3 sleep 300
 ```
+
+```bash
+docker port loopback-check-default && docker port loopback-check-created
+```
+
+Each prints only `80/tcp -> 127.0.0.1:<port>`, with no `0.0.0.0` and no `[::]`.
+
+```bash
+docker rm --force loopback-check-default loopback-check-created && docker network rm loopback-check
+```
+
+Docker keeps its default network as it was while containers survive a restart of Docker. A later
+change to `ip` takes effect only once the server itself has restarted.
 
 Then remove what `hello-world` left in the old location:
 
