@@ -80,8 +80,9 @@ opens nothing on the server.
 - **Pull requests** — are built and tested on GitHub's own machines and never reach the server, so
   no code from outside the repository runs there. They are never deployed.
 - **Only `main` on the server** — a hook on the server's runner starts a job only for a push to
-  `main` or a run started by hand on `main`. A run on any other branch fails before its first step,
-  however it was started, so no unreviewed code runs on the computer that hosts the system. The
+  `main` or a run started by hand on `main`. On any other branch, however it was started, the hook
+  ends the job before its first step, even the steps a workflow marks to run always, so no
+  unreviewed code runs on the computer that hosts the system. The
   hook lives on the server, outside the repository, because a condition in a workflow lives in the
   very file a branch can change. `build.yml` can still be started by hand on its own, on any
   branch: it then runs on GitHub's own machines, which is the one way to build while the server is

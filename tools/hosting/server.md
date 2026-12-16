@@ -604,9 +604,13 @@ cd ~/actions-runner && sudo ./svc.sh stop && sudo ./svc.sh start
 
 7. Create the job-started hook. The runner runs it before every job and starts the job only if it
    exits with 0. It admits a push to `main` and a run started by hand on `main`, and refuses a run
-   on any other branch, however it was started, before the job's first step. It lives outside the
-   runner's folder and the repository, so no branch can change it; a condition in a workflow could
-   not do the same, since a branch can change the workflow it lives in.
+   on any other branch, however it was started. Failing alone would not be enough: the runner would
+   still run every step marked `if: always()` from the workflow of that branch. So on a refusal the
+   hook also ends the process that runs the job, `Runner.Worker`, at once, and no step runs at all.
+   The refusal goes to the server's journal, because GitHub shows no log for a job ended that way.
+   The hook lives outside the runner's folder and the repository, so no branch can change it; a
+   condition in a workflow could not do the same, since a branch can change the workflow it lives
+   in.
 
 ```bash
 mkdir -p ~/runner-hooks
@@ -617,7 +621,12 @@ tee ~/runner-hooks/vitalsync-job-started.sh > /dev/null <<'EOF'
 case "${GITHUB_EVENT_NAME:-}:${GITHUB_REF:-}" in
   push:refs/heads/main | workflow_dispatch:refs/heads/main) exit 0 ;;
 esac
-echo "This runner serves only pushes to main and runs started by hand on main, not ${GITHUB_EVENT_NAME:-?} on ${GITHUB_REF:-?}." >&2
+message="This runner serves only pushes to main and runs started by hand on main, not ${GITHUB_EVENT_NAME:-?} on ${GITHUB_REF:-?}."
+echo "$message" >&2
+logger -t vitalsync-job-started "$message"
+if [ "$(ps -o comm= -p "$PPID")" = Runner.Worker ]; then
+  kill -KILL "$PPID"
+fi
 exit 1
 EOF
 ```
@@ -626,7 +635,8 @@ EOF
 chmod 755 ~/runner-hooks/vitalsync-job-started.sh
 ```
 
-   Check it: the first command prints `0`, the second the refusal and `1`.
+   Check it: the first command prints `0`, the second the refusal and `1`, and the journal holds
+   the refusal. Started from a shell, the hook ends no process.
 
 ```bash
 GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/main bash ~/runner-hooks/vitalsync-job-started.sh; echo $?
@@ -634,6 +644,10 @@ GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/main bash ~/runner-hooks/vitalsync-
 
 ```bash
 GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REF=refs/heads/feature bash ~/runner-hooks/vitalsync-job-started.sh; echo $?
+```
+
+```bash
+journalctl -t vitalsync-job-started -n 1 --no-pager
 ```
 
    Register it with the runner and restart the service:
@@ -647,8 +661,9 @@ cd ~/actions-runner && sudo ./svc.sh stop && sudo ./svc.sh start
 ```
 
 8. On the management computer, start `deploy` by hand on a branch other than `main`. Both of its
-   jobs on the server, `ci` and `changes`, fail at **Set up runner** with the refusal, and nothing
-   else runs. Delete the branch afterwards.
+   jobs on the server, `ci` and `changes`, fail within seconds, still at **Set up job**, and no
+   step runs. `journalctl -t vitalsync-job-started` on the server shows the refusal. Delete the
+   branch afterwards.
 
 ```powershell
 gh workflow run deploy.yml --ref <branch>
