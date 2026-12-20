@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <PackageReference Include="GaWeCodes.Thessera.Analyzers" PrivateAssets="all" />
+    <PackageReference Include="protobuf-net" PrivateAssets="all" />
     <PackageReference Include="protobuf-net.Grpc" />
   </ItemGroup>
 

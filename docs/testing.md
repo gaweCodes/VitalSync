@@ -23,7 +23,8 @@ the sections from [Design token contrast](#design-token-contrast) onward describ
 
 Every project with behaviour of its own has a test project, which mirrors its place in the source
 tree: the tests of a service project sit under `tests/Services/<Context>/`, named after the project
-they test. A project without behaviour of its own has none — a contract project carries only data,
+they test, and those of a project shared across services under `tests/Shared/`. A project without
+behaviour of its own has none — a contract project carries only data,
 and a migration worker only calls code that is tested where it lives, and its start is tested with
 the AppHost.
 
@@ -122,6 +123,18 @@ A project is recognised as a layer of a service by where it sits and what it is 
 service is checked the moment its folders exist. A project in a service folder that matches no
 layer fails the test instead of being ignored. Each rule is also tested against a small composition
 of two services, so a forbidden reference is proven to be caught rather than assumed to be.
+
+The test also requires every gRPC contract project to reference `protobuf-net` at build time, since
+without it the contract analyzers silently do not run. That the analyzers do fail the build is
+proven the same way: a small project kept beside the tests, set up like a real contract project and
+holding a duplicate field number, an invalid one and a gRPC method whose message is not a contract,
+is built by a test that expects the build to fail with exactly those three diagnostics.
+
+## gRPC failures
+
+The mapping between Thessera's failures and gRPC's standard error model is tested in both
+directions: every failure category maps to its own status code, and a result with failures aimed at
+fields and failures that are not comes back from the exception unchanged, in its original order.
 
 ## Aggregate conventions and persisted names
 

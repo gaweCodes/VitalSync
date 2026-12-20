@@ -38,6 +38,18 @@ These rules are mandatory.
 A service never reads another context's database either. Cross-context data arrives exclusively as
 an [integration event](./patterns.md#integration-events).
 
+**Failures cross the gRPC boundary in gRPC's standard error model.** A failed command or query
+returns Thessera's `Result` with one or more failures. The Api turns it into an `RpcException` whose
+status code follows the category of the first failure — validation becomes `InvalidArgument`, a
+business rule `FailedPrecondition`, not found `NotFound`, a conflict `Aborted`, a forbidden action
+`PermissionDenied` — and whose `google.rpc.Status` carries every failure as a detail of its own, in
+the original order: a failure aimed at a field as a `BadRequest` field violation, any other as an
+`ErrorInfo`. Each keeps its code and message, so the BFF reads back exactly the failures the service
+reported and can show a message next to the field it belongs to. The mapping lives once in
+`src/Shared/VitalSync.Grpc`, referenced by every Api and by the BFF, so both ends of a call always
+speak the same format. It belongs to VitalSync rather than to Thessera, because Thessera stops at
+`Result` and leaves the transport to the host that exposes it.
+
 **The person is passed explicitly.** The BFF is the only tier that knows the authenticated identity.
 It has [People](./domains/people.md#person-identifier) map that identity to a person identifier and
 passes the person identifier in every call to a service. No service knows a "current user", and a

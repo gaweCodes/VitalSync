@@ -1,7 +1,7 @@
 using GaWeCodes.Thessera.Application.Cqrs;
 using Grpc.Core;
 using ProtoBuf.Grpc;
-using static VitalSync.Sample.StateStored.Api.FailureStatusMapping;
+using static VitalSync.Grpc.FailureStatusMapping;
 using VitalSync.Sample.StateStored.Application;
 using VitalSync.Sample.StateStored.Contracts;
 using VitalSync.Sample.StateStored.Domain;

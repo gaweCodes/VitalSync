@@ -59,9 +59,10 @@ VitalSync/
 │   ├── Aspire/
 │   ├── Bff/
 │   ├── Frontend/                   VitalSync.Web | VitalSync.DesignSystem (RCL: tokens + components)
-│   └── Services/                   People | Nutrition | Fitness | HealthAnalytics, each
-│                                   Domain | Application | Infrastructure | Api |
-│                                   Grpc.Contracts | IntegrationEvents | MigrationService
+│   ├── Services/                   People | Nutrition | Fitness | HealthAnalytics, each
+│   │                               Domain | Application | Infrastructure | Api |
+│   │                               Grpc.Contracts | IntegrationEvents | MigrationService
+│   └── Shared/                     VitalSync.Grpc (gRPC failure mapping for the Apis and the BFF)
 ├── docs/                           how VitalSync works, one document per topic;
 │                                   domains/ per business domain
 ├── tools/                          build-time checks, hosting scripts and the operations guide,

@@ -30,11 +30,12 @@ VitalSync/
 │   ├── Aspire/                  .NET Aspire AppHost & ServiceDefaults
 │   ├── Bff/                     Backend-for-Frontend
 │   ├── Frontend/                Blazor client
-│   └── Services/                One folder per microservice, each with an Api and a MigrationService
-│       ├── People/
-│       ├── Nutrition/
-│       ├── Fitness/
-│       └── HealthAnalytics/
+│   ├── Services/                One folder per microservice, each with an Api and a MigrationService
+│   │   ├── People/
+│   │   ├── Nutrition/
+│   │   ├── Fitness/
+│   │   └── HealthAnalytics/
+│   └── Shared/                  Code shared by the services' Apis and the BFF
 ├── docs/                        Architecture documentation
 ├── tools/                       Build-time checks, hosting scripts and the operations guide, not shipped
 └── tests/                       Cross-cutting / integration tests

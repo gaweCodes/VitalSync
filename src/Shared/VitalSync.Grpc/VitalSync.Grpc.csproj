@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="GaWeCodes.Thessera.Analyzers" PrivateAssets="all" />
+    <PackageReference Include="GaWeCodes.Thessera.Application" />
+    <PackageReference Include="Grpc.StatusProto" />
+  </ItemGroup>
+
+</Project>

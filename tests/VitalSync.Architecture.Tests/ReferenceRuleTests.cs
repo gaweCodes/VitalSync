@@ -3,11 +3,12 @@ namespace VitalSync.Architecture.Tests;
 public sealed class ReferenceRuleTests
 {
     private const string Analyzers = "GaWeCodes.Thessera.Analyzers";
+    private const string ProtobufNet = "protobuf-net";
 
     [Fact]
     public void The_source_projects_follow_the_reference_rules()
     {
-        var projects = SourceProjects.Load(Path.Combine(RepositoryRoot(), "src"));
+        var projects = SourceProjects.Load(Path.Combine(RepositoryRoot.Find(), "src"));
 
         Assert.Contains(projects, project => project.Name == "VitalSync.People.Domain");
         Assert.Empty(ReferenceRules.Violations(projects));
@@ -36,6 +37,10 @@ public sealed class ReferenceRuleTests
     [InlineData("VitalSync.Bff", "VitalSync.People.IntegrationEvents")]
     [InlineData("VitalSync.Bff", "VitalSync.People.Application")]
     [InlineData("VitalSync.Web", "VitalSync.People.Grpc.Contracts")]
+    [InlineData("VitalSync.People.Application", "VitalSync.Grpc")]
+    [InlineData("VitalSync.People.MigrationService", "VitalSync.Grpc")]
+    [InlineData("VitalSync.People.Grpc.Contracts", "VitalSync.Grpc")]
+    [InlineData("VitalSync.Grpc", "VitalSync.People.Application")]
     public void A_forbidden_reference_is_reported(string source, string target)
     {
         var projects = ValidComposition()
@@ -58,12 +63,26 @@ public sealed class ReferenceRuleTests
         var references = new[] { firstPackage, secondPackage }.OfType<string>();
         var projects = ValidComposition()
             .Select(project => project.Name == contract
-                ? project with { PackageReferences = [new(Analyzers, BuildOnly: true), .. references.Select(name => new PackageReference(name, BuildOnly: false))] }
+                ? project with { PackageReferences = [.. project.PackageReferences.Where(package => package.BuildOnly), .. references.Select(name => new PackageReference(name, BuildOnly: false))] }
                 : project)
             .ToList();
 
         var violation = Assert.Single(ReferenceRules.Violations(projects));
         Assert.StartsWith($"{contract} must reference ", violation, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_grpc_contract_project_without_protobuf_net_as_a_build_only_package_is_reported()
+    {
+        const string contract = "VitalSync.People.Grpc.Contracts";
+        var projects = ValidComposition()
+            .Select(project => project.Name == contract
+                ? project with { PackageReferences = [.. project.PackageReferences.Where(package => package.Name != ProtobufNet)] }
+                : project)
+            .ToList();
+
+        var violation = Assert.Single(ReferenceRules.Violations(projects));
+        Assert.Equal($"{contract} must reference {ProtobufNet} build-only, so that its analyzers run.", violation);
     }
 
     [Theory]
@@ -85,9 +104,10 @@ public sealed class ReferenceRuleTests
         List<ProjectFile> projects =
         [
             new("VitalSync.ServiceDefaults", "Aspire/VitalSync.ServiceDefaults", [], []),
+            new("VitalSync.Grpc", "Shared/VitalSync.Grpc", [], []),
             new("VitalSync.DesignSystem", "Frontend/VitalSync.DesignSystem", [], []),
             new("VitalSync.Web", "Frontend/VitalSync.Web", ["VitalSync.ServiceDefaults", "VitalSync.DesignSystem"], []),
-            new("VitalSync.Bff", "Bff/VitalSync.Bff", ["VitalSync.ServiceDefaults", "VitalSync.People.Grpc.Contracts", "VitalSync.Fitness.Grpc.Contracts"], []),
+            new("VitalSync.Bff", "Bff/VitalSync.Bff", ["VitalSync.ServiceDefaults", "VitalSync.Grpc", "VitalSync.People.Grpc.Contracts", "VitalSync.Fitness.Grpc.Contracts"], []),
         ];
 
         projects.AddRange(Service("People", []));
@@ -106,20 +126,9 @@ public sealed class ReferenceRuleTests
         yield return Layer("Domain", [], analyzers);
         yield return Layer("Application", [prefix + "Domain"], analyzers);
         yield return Layer("Infrastructure", [prefix + "Application", prefix + "IntegrationEvents", .. consumedEvents], analyzers);
-        yield return Layer("Api", ["VitalSync.ServiceDefaults", prefix + "Infrastructure", prefix + "Grpc.Contracts"], analyzers);
+        yield return Layer("Api", ["VitalSync.ServiceDefaults", "VitalSync.Grpc", prefix + "Infrastructure", prefix + "Grpc.Contracts"], analyzers);
         yield return Layer("MigrationService", ["VitalSync.ServiceDefaults", prefix + "Infrastructure"], analyzers);
-        yield return Layer("Grpc.Contracts", [], [.. analyzers, new("protobuf-net.Grpc", BuildOnly: false)]);
+        yield return Layer("Grpc.Contracts", [], [.. analyzers, new(ProtobufNet, BuildOnly: true), new("protobuf-net.Grpc", BuildOnly: false)]);
         yield return Layer("IntegrationEvents", [], [.. analyzers, new("GaWeCodes.Thessera.Application", BuildOnly: false)]);
-    }
-
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "VitalSync.slnx")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new DirectoryNotFoundException("The repository root with VitalSync.slnx was not found.");
     }
 }

@@ -51,6 +51,9 @@ updates:
       opentelemetry:
         patterns:
           - OpenTelemetry*
+      grpc:
+        patterns:
+          - Grpc.*
       protobuf-net:
         patterns:
           - protobuf-net*

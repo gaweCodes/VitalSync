@@ -274,7 +274,10 @@ each references exactly one package at run time — build-time analyzers do not 
 contracts reference `protobuf-net.Grpc` for the
 code-first attributes, and the integration events reference `GaWeCodes.Thessera.Application`, used
 solely for `IIntegrationEvent` and `[IntegrationEventTopic]`, which make a type an integration event
-and name its topic. The members of both carry built-in .NET types only — never a domain type, a
+and name its topic. The gRPC contracts also reference `protobuf-net` itself, at build time only:
+`protobuf-net.Grpc` does not pass its analyzers on, and they are what turn a duplicate or invalid
+field number, or a gRPC method whose message is not a contract, into a build error instead of a
+failure at run time. The members of both carry built-in .NET types only — never a domain type, a
 Thessera type or a type of another contract project. A consumer therefore never takes on the
 publisher's domain model, and the gRPC surface and the published events can evolve independently of
 each other. An architecture test reads the project files of every service and checks these

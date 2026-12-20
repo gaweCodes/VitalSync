@@ -5,6 +5,7 @@ internal static class ReferenceRules
     private const string ServicesFolder = "Services/";
     private const string Bff = "VitalSync.Bff";
     private const string ServiceDefaults = "VitalSync.ServiceDefaults";
+    private const string SharedGrpc = "VitalSync.Grpc";
     private const string Infrastructure = "Infrastructure";
     private const string GrpcContracts = "Grpc.Contracts";
     private const string IntegrationEvents = "IntegrationEvents";
@@ -26,7 +27,16 @@ internal static class ReferenceRules
         [IntegrationEvents] = "GaWeCodes.Thessera.Application",
     };
 
-    private static readonly HashSet<string> Hosts = new(StringComparer.Ordinal) { "Api", "MigrationService" };
+    private static readonly Dictionary<string, string> AnalyzerPackages = new(StringComparer.Ordinal)
+    {
+        [GrpcContracts] = "protobuf-net",
+    };
+
+    private static readonly Dictionary<string, string[]> SharedReferences = new(StringComparer.Ordinal)
+    {
+        ["Api"] = [ServiceDefaults, SharedGrpc],
+        ["MigrationService"] = [ServiceDefaults],
+    };
 
     public static IReadOnlyList<string> Violations(IReadOnlyCollection<ProjectFile> projects)
     {
@@ -62,6 +72,13 @@ internal static class ReferenceRules
                     violations.Add($"{project.Name} must reference {expected} as its only package, but references {found}.");
                 }
             }
+
+            if (layer is not null
+                && AnalyzerPackages.TryGetValue(layer.Name, out var analyzer)
+                && !project.PackageReferences.Any(package => package.BuildOnly && string.Equals(package.Name, analyzer, StringComparison.Ordinal)))
+            {
+                violations.Add($"{project.Name} must reference {analyzer} build-only, so that its analyzers run.");
+            }
         }
 
         return violations;
@@ -73,8 +90,8 @@ internal static class ReferenceRules
             (null, null) => true,
             (null, { } targetService) => string.Equals(source, Bff, StringComparison.Ordinal)
                 && string.Equals(targetService.Name, GrpcContracts, StringComparison.Ordinal),
-            ({ } sourceService, null) => string.Equals(target, ServiceDefaults, StringComparison.Ordinal)
-                && Hosts.Contains(sourceService.Name),
+            ({ } sourceService, null) => SharedReferences.TryGetValue(sourceService.Name, out var allowed)
+                && allowed.Contains(target, StringComparer.Ordinal),
             ({ } sourceService, { } targetService)
                 when string.Equals(sourceService.Context, targetService.Context, StringComparison.Ordinal) =>
                 SameServiceReferences[sourceService.Name].Contains(targetService.Name, StringComparer.Ordinal),

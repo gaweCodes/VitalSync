@@ -55,6 +55,9 @@
     <Project Path="src/Services/People/VitalSync.People.IntegrationEvents/VitalSync.People.IntegrationEvents.csproj" />
     <Project Path="src/Services/People/VitalSync.People.MigrationService/VitalSync.People.MigrationService.csproj" />
   </Folder>
+  <Folder Name="/src/Shared/">
+    <Project Path="src/Shared/VitalSync.Grpc/VitalSync.Grpc.csproj" />
+  </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/VitalSync.Analyzers/VitalSync.Analyzers.csproj" />
     <Project Path="tools/VitalSync.DesignTokens.Contrast/VitalSync.DesignTokens.Contrast.csproj" />
@@ -65,6 +68,9 @@
     <Project Path="tests/Services/People/VitalSync.People.Application.Tests/VitalSync.People.Application.Tests.csproj" />
     <Project Path="tests/Services/People/VitalSync.People.Domain.Tests/VitalSync.People.Domain.Tests.csproj" />
     <Project Path="tests/Services/People/VitalSync.People.Infrastructure.Tests/VitalSync.People.Infrastructure.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Shared/">
+    <Project Path="tests/Shared/VitalSync.Grpc.Tests/VitalSync.Grpc.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/VitalSync.Analyzers.Tests/VitalSync.Analyzers.Tests.csproj" />

@@ -40,7 +40,7 @@ version. The configuration encodes two rules:
   framework. Roslyn (`Microsoft.CodeAnalysis*`) only receives patch updates; it is raised by hand
   together with the SDK feature band.
 - **What belongs together moves together.** Packages released as one family — Aspire, Thessera,
-  Entity Framework Core, Roslyn, OpenTelemetry, protobuf-net, xUnit, and the `dotnet/extensions`
+  Entity Framework Core, Roslyn, OpenTelemetry, gRPC, protobuf-net, xUnit, and the `dotnet/extensions`
   packages — arrive in one pull request per family, so they never drift apart.
 
 Packages whose version does not follow .NET, such as `Microsoft.Extensions.Http.Resilience`, may use
@@ -108,6 +108,12 @@ efficient RPC mechanism, which suits an internal call between two services we ow
 Contracts are defined **in C#** rather than in hand-written `.proto` files. The contract is then
 ordinary code, living next to what consumes it, and it cannot drift out of sync with the types it
 describes.
+
+**protobuf-net** serializes the contracts, and its analyzers check them while they are compiled: a
+field number used twice or outside the valid range, or a gRPC method whose message is not a
+contract, fails the build. **`Grpc.StatusProto`** provides gRPC's standard error model, in which
+`src/Shared/VitalSync.Grpc` carries failures from a service to the BFF; see
+[Architecture](./architecture.md#communication-rules).
 
 ## PostgreSQL
 

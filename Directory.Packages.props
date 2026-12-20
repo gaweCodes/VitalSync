@@ -24,6 +24,7 @@
     <PackageVersion Include="GaWeCodes.Thessera.Persistence.Marten" Version="2.0.0" />
     <PackageVersion Include="GaWeCodes.Thessera.Testing" Version="2.0.0" />
     <PackageVersion Include="Grpc.Net.Client" Version="2.85.0" />
+    <PackageVersion Include="Grpc.StatusProto" Version="2.85.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.16" />
