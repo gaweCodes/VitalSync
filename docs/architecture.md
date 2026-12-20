@@ -54,8 +54,26 @@ speak the same format. It belongs to VitalSync rather than to Thessera, because 
 It has [People](./domains/people.md#person-identifier) map that identity to a person identifier and
 passes the person identifier in every call to a service. No service knows a "current user", and a
 service never sees an identity-provider value. Until the own login of the
-[Hosting roadmap](./hosting-roadmap.md) exists, the BFF uses one configured identity, so the
-services stay unchanged when real login arrives.
+[Hosting roadmap](./hosting-roadmap.md) exists, an authentication scheme in the BFF signs every
+request in with one identity fixed in code — issuer, subject and display name — as a placeholder for
+the real login, so only that scheme changes when real login arrives and the services stay unchanged.
+
+**The BFF signs in once, not on every request.** After authentication, a claims transformation adds
+the person identifier to the request. It signs the identity in with People the first time and
+remembers the person identifier per issuer and subject, with a sliding expiry of one hour, so a
+person identifier nobody uses no longer stays in memory forever. If People answers that the person
+no longer exists, the BFF forgets the remembered identifier, answers with not found, and signs in
+again on the next request, which maps the identity to a new person. A sign-in that finds no person
+or ends in a conflict is repeated exactly once, as described in
+[People](./domains/people.md#person-identifier).
+
+**The BFF answers failures as problem details.** It reads a service's failures back through
+`src/Shared/VitalSync.Grpc` and answers with the HTTP status that matches the gRPC status: invalid
+argument becomes 400, permission denied 403, not found 404, a conflict 409 and a broken business
+rule 422; anything else is a server error. A 400 lists the failure codes per field, the field named
+as in the JSON the frontend sent, so the frontend chooses the message to show. The BFF checks only
+the shape of a request — a required field is present, an enum value is known — and answers a
+shape error the same way, with a code of its own; every business rule stays with the service.
 
 ## Service anatomy
 
@@ -166,7 +184,10 @@ resource names.
 
 The BFF wires the same service defaults, problem-details error handling, global exception handler
 and default health endpoints. It owns no database and does not use the broker, so it has no
-readiness checks of its own.
+readiness checks of its own. Its REST endpoints are minimal APIs, and it reaches each service
+through a gRPC client built from the service's contract and addressed by the service's Aspire
+resource name. Only the API endpoints authenticate, so a health check never signs in and the BFF's
+health does not depend on People.
 
 Where the composed system runs and who can reach it is described in [Hosting](./hosting.md).
 

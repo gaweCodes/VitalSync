@@ -111,7 +111,10 @@ describes.
 
 **protobuf-net** serializes the contracts, and its analyzers check them while they are compiled: a
 field number used twice or outside the valid range, or a gRPC method whose message is not a
-contract, fails the build. **`Grpc.StatusProto`** provides gRPC's standard error model, in which
+contract, fails the build. **`protobuf-net.Grpc.ClientFactory`** builds the BFF's clients from
+those contracts and registers them with ASP.NET Core's HTTP client factory, so a call goes through
+the same service discovery, resilience and telemetry as any other outgoing request.
+**`Grpc.StatusProto`** provides gRPC's standard error model, in which
 `src/Shared/VitalSync.Grpc` carries failures from a service to the BFF; see
 [Architecture](./architecture.md#communication-rules).
 

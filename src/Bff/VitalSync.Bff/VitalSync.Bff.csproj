@@ -1,11 +1,17 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Aspire\VitalSync.ServiceDefaults\VitalSync.ServiceDefaults.csproj" />
+    <PackageReference Include="protobuf-net.Grpc.ClientFactory" />
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Controllers\" />
+    <ProjectReference Include="..\..\Aspire\VitalSync.ServiceDefaults\VitalSync.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\..\Services\People\VitalSync.People.Grpc.Contracts\VitalSync.People.Grpc.Contracts.csproj" />
+    <ProjectReference Include="..\..\Shared\VitalSync.Grpc\VitalSync.Grpc.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="VitalSync.Bff.Tests" />
   </ItemGroup>
 
 </Project>

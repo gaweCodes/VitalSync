@@ -4,9 +4,9 @@ Automated tests cover the services and their integrations. This document describ
 at which level and the principles behind it; the tools themselves are described in
 [Technologies](./technologies.md).
 
-**Status:** the BFF and the services exist as skeletons; only the People service has code beyond
-that so far, and its domain, application, infrastructure and API tests are real. The BFF and the
-other services have none yet. The test categories and the project layout below describe intent for them;
+**Status:** the services exist as skeletons; only the People service and the BFF have code beyond
+that so far. People's domain, application, infrastructure and API tests are real, and so are the
+BFF's. The other services have none yet. The test categories and the project layout below describe intent for them;
 the sections from [Design token contrast](#design-token-contrast) onward describe tests that exist.
 
 ## Test categories
@@ -22,7 +22,8 @@ the sections from [Design token contrast](#design-token-contrast) onward describ
 
 Every project with behaviour of its own has a test project, which mirrors its place in the source
 tree: the tests of a service project sit under `tests/Services/<Context>/`, named after the project
-they test, and those of a project shared across services under `tests/Shared/`. A project without
+they test, those of a project shared across services under `tests/Shared/`, and those of the BFF,
+the frontend and the Aspire projects directly under `tests/`. A project without
 behaviour of its own has none — a contract project carries only data,
 and a migration worker only calls code that is tested where it lives, and its start is tested with
 the AppHost.
@@ -144,6 +145,23 @@ replaced, because what a handler decides is tested in the application layer. A c
 the handler with the command or query mapped from the request, every failure category has to
 arrive with its status code and its details, and an id or an enum value that cannot be mapped is
 rejected as an invalid argument before anything is dispatched.
+
+## The BFF
+
+The BFF's tests start it in an in-process host and call its REST endpoints over HTTP, so routing,
+authentication, JSON and the problem details are part of the test. Only the gRPC clients of the
+services are replaced, through their contract interfaces, because what a service answers is tested
+in the service. The tests cover:
+
+- **Signing in** — the fixed identity is sent, the person identifier is remembered between
+  requests, an answer without a person and a conflict are each repeated exactly once, and a person
+  that no longer exists is forgotten and signed in again on the next request. A health check does
+  not sign in.
+- **Mapping** — a profile is read and changed with every field mapped between JSON and the
+  contract, and a request whose shape is wrong is rejected with a code before any service is
+  called.
+- **Failures** — each gRPC status arrives as problem details with its HTTP status, and the failures
+  of an invalid argument arrive with their codes, per field as the frontend names it.
 
 ## Aggregate conventions and persisted names
 

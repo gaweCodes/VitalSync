@@ -76,6 +76,7 @@
     <Project Path="tests/VitalSync.Analyzers.Tests/VitalSync.Analyzers.Tests.csproj" />
     <Project Path="tests/VitalSync.AppHost.Tests/VitalSync.AppHost.Tests.csproj" />
     <Project Path="tests/VitalSync.Architecture.Tests/VitalSync.Architecture.Tests.csproj" />
+    <Project Path="tests/VitalSync.Bff.Tests/VitalSync.Bff.Tests.csproj" />
     <Project Path="tests/VitalSync.DesignSystem.Tests/VitalSync.DesignSystem.Tests.csproj" />
     <Project Path="tests/VitalSync.DesignTokens.Contrast.Tests/VitalSync.DesignTokens.Contrast.Tests.csproj" />
     <Project Path="tests/VitalSync.ServiceDefaults.Tests/VitalSync.ServiceDefaults.Tests.csproj" />
