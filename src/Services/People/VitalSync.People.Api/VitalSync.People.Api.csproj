@@ -6,12 +6,18 @@
     <PackageReference Include="GaWeCodes.Thessera.Gdpr.OpenBao" />
     <PackageReference Include="GaWeCodes.Thessera.Messaging.RabbitMq" />
     <PackageReference Include="GaWeCodes.Thessera.Persistence.Marten" />
+    <PackageReference Include="protobuf-net.Grpc.AspNetCore" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\Aspire\VitalSync.ServiceDefaults\VitalSync.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\..\..\Shared\VitalSync.Grpc\VitalSync.Grpc.csproj" />
     <ProjectReference Include="..\VitalSync.People.Grpc.Contracts\VitalSync.People.Grpc.Contracts.csproj" />
     <ProjectReference Include="..\VitalSync.People.Infrastructure\VitalSync.People.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="VitalSync.People.Api.Tests" />
   </ItemGroup>
 
 </Project>

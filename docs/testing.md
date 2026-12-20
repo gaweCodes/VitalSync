@@ -5,9 +5,8 @@ at which level and the principles behind it; the tools themselves are described 
 [Technologies](./technologies.md).
 
 **Status:** the BFF and the services exist as skeletons; only the People service has code beyond
-that so far, and its domain, application and infrastructure tests are real. Its API test project
-holds a placeholder test until its first real one exists, because a test project without tests fails
-the run; the BFF and the other services have none yet. The test categories and the project layout below describe intent for them;
+that so far, and its domain, application, infrastructure and API tests are real. The BFF and the
+other services have none yet. The test categories and the project layout below describe intent for them;
 the sections from [Design token contrast](#design-token-contrast) onward describe tests that exist.
 
 ## Test categories
@@ -136,6 +135,16 @@ The mapping between Thessera's failures and gRPC's standard error model is teste
 directions: every failure category maps to its own status code, and a result with failures aimed at
 fields and failures that are not comes back from the exception unchanged, in its original order.
 
+## A context's API
+
+People's API tests are component communication tests. They start the gRPC services in an
+in-process host and call them through a real gRPC client built from the contract, so the
+serialization of every message is part of the test. Only the dispatcher behind the services is
+replaced, because what a handler decides is tested in the application layer. A call has to reach
+the handler with the command or query mapped from the request, every failure category has to
+arrive with its status code and its details, and an id or an enum value that cannot be mapped is
+rejected as an invalid argument before anything is dispatched.
+
 ## Aggregate conventions and persisted names
 
 Each context's domain tests run the two checks Thessera ships for this. One verifies the storage
@@ -200,11 +209,13 @@ volume names, the management port, plain HTTP — never run during development, 
 notice if one of them broke. A test therefore publishes the AppHost into a temporary directory and
 reads the generated Compose project back. It asserts what the hosted system promises: which ports
 are published and that each is bound to the loopback address, which services restart, that no
-password is written into the file, and that every hosted project listens on its application and its
-management port. For OpenBao it asserts that it publishes no port, shares its internal network only
-with People's service and its migration worker, runs with TLS, its seal and its audit logs as
-configured, and that neither of them receives a master key, only the credentials of its own OpenBao
-role. The test needs neither Docker nor a running container, so it runs with the fast tests.
+password is written into the file, that every hosted project listens on its application and its
+management port, and that a service called over gRPC accepts only HTTP/2 on its application port,
+HTTP/1.1 on its management port, and receives no plain port list besides. For OpenBao it asserts
+that it publishes no port, shares its internal network only with People's service and its migration
+worker, runs with TLS, its seal and its audit logs as configured, and that neither of them receives a
+master key, only the credentials of its own OpenBao role. The test needs neither Docker nor a running
+container, so it runs with the fast tests.
 
 What the published file cannot show is whether the composed system starts. A second test therefore
 runs the AppHost as during development, in containers that keep no data: People's migration worker

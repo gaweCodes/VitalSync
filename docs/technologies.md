@@ -231,6 +231,10 @@ not used.
 persistence and messaging tests. Domain tests use hand-written test doubles instead — the domain has
 no infrastructure to mock.
 
+**ASP.NET Core's test host** runs a service's API in process for its communication tests. It
+answers over an in-memory transport, which a real gRPC client can use like a network connection, so
+no port is opened.
+
 **Testcontainers** runs a real PostgreSQL and a real RabbitMQ for integration tests, because the
 behavior that matters there — optimistic concurrency, outbox flush on commit, routing, durability —
 only appears against the real product.

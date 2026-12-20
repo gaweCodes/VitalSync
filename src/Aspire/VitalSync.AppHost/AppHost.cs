@@ -113,7 +113,7 @@ var healthAnalyticsMigrationService = builder.AddDotnetProject("health-analytics
     .WithReference(healthAnalyticsRead)
     .WaitFor(healthAnalyticsRead);
 
-var peopleService = AsHostedService(builder.AddDotnetProject("people-service", "../../Services/People/VitalSync.People.Api/VitalSync.People.Api.csproj"))
+var peopleService = AsGrpcService(AsHostedService(builder.AddDotnetProject("people-service", "../../Services/People/VitalSync.People.Api/VitalSync.People.Api.csproj")))
     .WithReference(peopleRead)
     .WaitFor(peopleRead)
     .WithReference(peopleWrite)
@@ -281,6 +281,16 @@ IResourceBuilder<DotnetProjectResource> AsHostedService(IResourceBuilder<DotnetP
         .WithEnvironment("ServiceDiscovery__AllowPlainHttp", "true")
         .PublishAsDockerComposeService((_, service) => service.Restart = "unless-stopped");
 }
+
+IResourceBuilder<DotnetProjectResource> AsGrpcService(IResourceBuilder<DotnetProjectResource> project) =>
+    !isPublishMode
+        ? project
+        : project
+            .WithEnvironment("Kestrel__Endpoints__Application__Url", $"http://*:{ApplicationPort.ToString(CultureInfo.InvariantCulture)}")
+            .WithEnvironment("Kestrel__Endpoints__Application__Protocols", "Http2")
+            .WithEnvironment("Kestrel__Endpoints__Management__Url", $"http://*:{ManagementPort.ToString(CultureInfo.InvariantCulture)}")
+            .WithEnvironment("Kestrel__Endpoints__Management__Protocols", "Http1")
+            .WithEnvironment(context => context.EnvironmentVariables["HTTP_PORTS"] = string.Empty);
 
 static void BindToLoopback(Service service, string mapping) => service.Ports = [$"127.0.0.1:{mapping}"];
 

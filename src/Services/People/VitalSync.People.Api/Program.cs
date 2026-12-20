@@ -3,6 +3,8 @@ using GaWeCodes.Thessera;
 using GaWeCodes.Thessera.Core.DependencyInjection;
 using GaWeCodes.Thessera.Gdpr;
 using GaWeCodes.Thessera.Gdpr.OpenBao;
+using ProtoBuf.Grpc.Server;
+using VitalSync.People.Api;
 using VitalSync.People.Infrastructure;
 using VitalSync.ServiceDefaults;
 
@@ -39,10 +41,12 @@ builder.AddThessera(options => options
     .ProvisionInfrastructure(InfrastructureProvisioning.Never));
 
 builder.Services.AddProblemDetails();
+builder.Services.AddCodeFirstGrpc();
 
 var app = builder.Build();
 app.UseExceptionHandler();
-app.MapGet("/", () => "VitalSync People service is running.");
+app.MapGrpcService<IdentityGrpcService>();
+app.MapGrpcService<ProfileGrpcService>();
 
 app.MapDefaultEndpoints();
 await app.RunAsync().ConfigureAwait(false);

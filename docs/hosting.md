@@ -110,6 +110,15 @@ Inside the container network the hosted projects speak plain HTTP. Each listens 
 port and on a separate management port for its health endpoints. The management port is never
 published, so the health endpoints answer only inside that network.
 
+A service the BFF calls over gRPC accepts only HTTP/2 on its application port. Without TLS a client
+and a server cannot agree on HTTP/2 during the connection, so a port that offered both versions
+would fall back to HTTP/1.1, which gRPC cannot use; the client therefore speaks HTTP/2 from the first
+byte. The management port stays on HTTP/1.1, so Docker and anyone checking by hand reach the health
+endpoints with an ordinary request. Both ports are set as named Kestrel endpoints in the service's
+environment. The list of plain ports that Aspire and the .NET container image otherwise pass to
+every project is set empty for such a service, because Kestrel would otherwise warn at each start
+that its endpoints override those ports. People's service is the first of them.
+
 ### OpenBao
 
 **OpenBao keeps the master key of the key store, and the key never leaves it.** It is set up once

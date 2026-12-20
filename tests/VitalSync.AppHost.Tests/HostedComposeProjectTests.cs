@@ -12,10 +12,14 @@ public class HostedComposeProjectTests(PublishedComposeProject compose) : IClass
     private static readonly string[] MigrationWorkers =
         ["people-migration-service", "nutrition-migration-service", "fitness-migration-service", "health-analytics-migration-service"];
 
+    private static readonly string[] GrpcServices = ["people-service"];
+
     public static TheoryData<string> LongRunningServices =>
         [.. HostedProjects, "messaging", "postgres", "pgadmin", "openbao"];
 
     public static TheoryData<string> HostedProjectNames => [.. HostedProjects];
+
+    public static TheoryData<string> GrpcServiceNames => [.. GrpcServices];
 
     public static TheoryData<string> MigrationWorkerNames => [.. MigrationWorkers];
 
@@ -79,8 +83,28 @@ public class HostedComposeProjectTests(PublishedComposeProject compose) : IClass
     {
         var environment = Section(compose.Service(name), "environment");
 
-        Assert.Equal("8080;8081", Scalar(environment, "HTTP_PORTS"));
+        if (GrpcServices.Contains(name))
+        {
+            Assert.Equal("http://*:8080", Scalar(environment, "Kestrel__Endpoints__Application__Url"));
+            Assert.Equal("http://*:8081", Scalar(environment, "Kestrel__Endpoints__Management__Url"));
+        }
+        else
+        {
+            Assert.Equal("8080;8081", Scalar(environment, "HTTP_PORTS"));
+        }
+
         Assert.Equal("8081", Scalar(environment, "ManagementPort"));
+    }
+
+    [Theory]
+    [MemberData(nameof(GrpcServiceNames))]
+    public void GrpcService_AcceptsOnlyHttp2OnTheApplicationPort(string name)
+    {
+        var environment = Section(compose.Service(name), "environment");
+
+        Assert.Equal("Http2", Scalar(environment, "Kestrel__Endpoints__Application__Protocols"));
+        Assert.Equal("Http1", Scalar(environment, "Kestrel__Endpoints__Management__Protocols"));
+        Assert.Equal(string.Empty, Scalar(environment, "HTTP_PORTS"));
     }
 
     [Theory]
