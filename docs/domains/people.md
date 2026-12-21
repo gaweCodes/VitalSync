@@ -7,9 +7,10 @@ data, and their cross-domain defaults.
 **Status:** the bounded context is cut, and its domain, application and infrastructure layers exist:
 the person with its preferences, the measurement history, the profile picture and the authenticated
 identity, with the commands, queries and policies acting on them, their persistence, their read
-models and the integration events they publish. The API and everything above it are not implemented
-yet, so nothing of this is reachable from outside the service. Households and data sharing follow
-later.
+models and the integration events they publish. The API, the BFF and the profile page cover the
+personal details so far: the display name, the date of birth and the biological sex can be read and
+changed. Measurements, the profile picture and the preferences are not reachable from outside the
+service yet. Households and data sharing follow later.
 
 ## Purpose
 

@@ -1,0 +1,294 @@
+@namespace VitalSync.DesignSystem.Primitives.Inputs
+@inherits InputBase<DateOnly?>
+@implements IFormField
+@using Microsoft.AspNetCore.Components.Forms
+@using System.Globalization
+
+@{
+    var shownError = ShownError;
+}
+<fieldset @attributes="FieldsetAttributes"
+          id="@_groupId"
+          class="vs-date-field"
+          disabled="@Disabled"
+          aria-labelledby="@LabelId"
+          aria-describedby="@DescribedBy(shownError)">
+    <legend class="vs-date-field__legend">
+        <span id="@LabelId" class="vs-date-field__label">
+            @Label
+            @if (Required)
+            {
+                <span class="vs-date-field__required-marker" aria-hidden="true">*</span>
+            }
+        </span>
+        @if (!string.IsNullOrWhiteSpace(Info))
+        {
+            <Toggletip Subject="@Label" Text="@Info" />
+        }
+    </legend>
+
+    <div class="vs-date-field__parts">
+        @foreach (var part in _order)
+        {
+            var current = part;
+            <div class="vs-date-field__part vs-date-field__part--@PartClass(current)">
+                <label for="@PartId(current)" class="vs-date-field__part-label">@PartLabel(current)</label>
+                <input @ref="_elements[(int)current]"
+                       id="@PartId(current)"
+                       type="text"
+                       inputmode="numeric"
+                       class="vs-date-field__control @(shownError is not null ? "vs-date-field__control--error" : null)"
+                       autocomplete="@PartAutocomplete(current)"
+                       required="@Required"
+                       aria-invalid="@(shownError is not null ? "true" : null)"
+                       value="@_parts[(int)current]"
+                       @onchange="e => HandleChange(current, e)"
+                       @onblur="() => HandleBlur(current)" />
+            </div>
+        }
+    </div>
+
+    @if (shownError is not null)
+    {
+        <p id="@ErrorId" class="vs-date-field__error">
+            <span class="vs-date-field__error-icon" aria-hidden="true">
+                <SystemIcon Name="SystemIconName.XCircle" />
+            </span>
+            @shownError
+        </p>
+    }
+    else if (!string.IsNullOrEmpty(HelperText))
+    {
+        <p id="@HelperId" class="vs-date-field__helper">@HelperText</p>
+    }
+</fieldset>
+
+@code {
+    private readonly string _groupId = $"vs-date-field-{Guid.NewGuid():N}";
+    private readonly string[] _parts = ["", "", ""];
+    private readonly ElementReference[] _elements = new ElementReference[3];
+    private readonly DatePart[] _order = Order(CultureInfo.CurrentCulture);
+    private DateOnly? _represented;
+    private bool _initialized;
+    private bool _revealIncomplete;
+    private EditContext? _subscribedContext;
+
+    private enum DatePart
+    {
+        Day = 0,
+        Month = 1,
+        Year = 2,
+    }
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    [Parameter]
+    public string? HelperText { get; set; }
+
+    [Parameter]
+    public string? Info { get; set; }
+
+    [Parameter]
+    public bool Required { get; set; }
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    [Parameter]
+    public bool Birthday { get; set; }
+
+    [CascadingParameter]
+    private Form? ParentForm { get; set; }
+
+    FieldIdentifier IFormField.FieldIdentifier => FieldIdentifier;
+
+    string IFormField.Id => PartId(_order[0]);
+
+    private string LabelId => $"{_groupId}-label";
+
+    private string ErrorId => $"{_groupId}-error";
+
+    private string HelperId => $"{_groupId}-helper";
+
+    private string IncompleteMessage => $"Bitte gib bei {Label} Tag, Monat und Jahr an.";
+
+    private string InvalidMessage => $"Bitte gib bei {Label} ein gültiges Datum ein.";
+
+    private IEnumerable<KeyValuePair<string, object>>? FieldsetAttributes =>
+        AdditionalAttributes?.Where(attribute => attribute.Key != "aria-invalid");
+
+    private string? ShownError
+    {
+        get
+        {
+            var current = EditContext.GetValidationMessages(FieldIdentifier).FirstOrDefault();
+            return current == IncompleteMessage && !_revealIncomplete ? null : current;
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+
+        if (string.IsNullOrWhiteSpace(Label))
+        {
+            throw new InvalidOperationException(
+                "DateField requires a visible Label; it becomes the legend of the group.");
+        }
+
+        ParentForm?.Register(this);
+    }
+
+    protected override void OnParametersSet()
+    {
+        base.OnParametersSet();
+
+        if (!ReferenceEquals(_subscribedContext, EditContext))
+        {
+            if (_subscribedContext is not null)
+            {
+                _subscribedContext.OnValidationRequested -= RevealIncomplete;
+            }
+
+            _subscribedContext = EditContext;
+            _subscribedContext.OnValidationRequested += RevealIncomplete;
+        }
+
+        if (_initialized && Value == _represented)
+        {
+            return;
+        }
+
+        _initialized = true;
+        _represented = Value;
+        _parts[(int)DatePart.Day] = Value?.Day.ToString(CultureInfo.InvariantCulture) ?? "";
+        _parts[(int)DatePart.Month] = Value?.Month.ToString(CultureInfo.InvariantCulture) ?? "";
+        _parts[(int)DatePart.Year] = Value?.Year.ToString("0000", CultureInfo.InvariantCulture) ?? "";
+    }
+
+    public ValueTask FocusAsync() => _elements[(int)_order[0]].FocusAsync();
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            if (_subscribedContext is not null)
+            {
+                _subscribedContext.OnValidationRequested -= RevealIncomplete;
+            }
+
+            ParentForm?.Unregister(this);
+        }
+
+        base.Dispose(disposing);
+    }
+
+    private void HandleChange(DatePart part, ChangeEventArgs e)
+    {
+        var before = ShownError;
+        _parts[(int)part] = (e.Value as string ?? "").Trim();
+
+        if (TryCompose(out var composed, out _))
+        {
+            _represented = composed;
+        }
+
+        CurrentValueAsString = string.Concat(_parts);
+        ParentForm?.ReportChange(this, before);
+    }
+
+    private void HandleBlur(DatePart part)
+    {
+        if (part != _order[^1] || _revealIncomplete)
+        {
+            return;
+        }
+
+        var before = ShownError;
+        _revealIncomplete = true;
+        ParentForm?.ReportChange(this, before);
+    }
+
+    private void RevealIncomplete(object? sender, ValidationRequestedEventArgs e) => _revealIncomplete = true;
+
+    protected override bool TryParseValueFromString(string? value, out DateOnly? result, out string validationErrorMessage)
+    {
+        var parsed = TryCompose(out result, out var message);
+        validationErrorMessage = message ?? "";
+        return parsed;
+    }
+
+    private bool TryCompose(out DateOnly? result, out string? message)
+    {
+        result = null;
+        message = null;
+
+        if (_parts.All(string.IsNullOrEmpty))
+        {
+            return true;
+        }
+
+        if (_parts.Any(string.IsNullOrEmpty))
+        {
+            message = IncompleteMessage;
+            return false;
+        }
+
+        if (_parts[(int)DatePart.Year].Length != 4
+            || !int.TryParse(_parts[(int)DatePart.Day], NumberStyles.None, CultureInfo.InvariantCulture, out var day)
+            || !int.TryParse(_parts[(int)DatePart.Month], NumberStyles.None, CultureInfo.InvariantCulture, out var month)
+            || !int.TryParse(_parts[(int)DatePart.Year], NumberStyles.None, CultureInfo.InvariantCulture, out var year)
+            || year < 1
+            || month is < 1 or > 12
+            || day < 1
+            || day > DateTime.DaysInMonth(year, month))
+        {
+            message = InvalidMessage;
+            return false;
+        }
+
+        result = new DateOnly(year, month, day);
+        return true;
+    }
+
+    private string? DescribedBy(string? shownError) => shownError is not null
+        ? ErrorId
+        : string.IsNullOrEmpty(HelperText) ? null : HelperId;
+
+    private string PartId(DatePart part) => $"{_groupId}-{PartClass(part)}";
+
+    private static string PartClass(DatePart part) => part switch
+    {
+        DatePart.Day => "day",
+        DatePart.Month => "month",
+        _ => "year",
+    };
+
+    private static string PartLabel(DatePart part) => part switch
+    {
+        DatePart.Day => "Tag",
+        DatePart.Month => "Monat",
+        _ => "Jahr",
+    };
+
+    private string? PartAutocomplete(DatePart part) => Birthday ? $"bday-{PartClass(part)}" : null;
+
+    private static DatePart[] Order(CultureInfo culture)
+    {
+        var pattern = culture.DateTimeFormat.ShortDatePattern;
+        return [.. new[] { DatePart.Day, DatePart.Month, DatePart.Year }
+            .OrderBy(part => Position(pattern, part))];
+    }
+
+    private static int Position(string pattern, DatePart part)
+    {
+        var index = pattern.IndexOf(part switch
+        {
+            DatePart.Day => 'd',
+            DatePart.Month => 'M',
+            _ => 'y',
+        }, StringComparison.Ordinal);
+        return index < 0 ? int.MaxValue : index;
+    }
+}

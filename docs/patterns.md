@@ -162,7 +162,11 @@ dropped and reconstructed.
 
 Because the write and read databases are separate, read-model updates are necessarily post-commit
 and **eventually consistent**. Latency is typically low, but correctness must never depend on the
-lag being zero. Read-your-writes is handled at the BFF or in the UI, where it matters.
+lag being zero. Read-your-writes is handled at the BFF or in the UI, where it matters. After a
+successful change the UI keeps showing the values it sent, with a confirmation, rather than reading
+the read model again and possibly showing the state before the change. Where a read model may not
+exist yet, such as the profile right after the first sign-in, the UI asks again for a few seconds
+before it reports a failure.
 
 Two obligations follow for every projection handler:
 

@@ -4,6 +4,9 @@ internal static class ReferenceRules
 {
     private const string ServicesFolder = "Services/";
     private const string Bff = "VitalSync.Bff";
+    private const string BffContracts = "VitalSync.Bff.Contracts";
+    private const string DesignSystem = "VitalSync.DesignSystem";
+    private const string Web = "VitalSync.Web";
     private const string ServiceDefaults = "VitalSync.ServiceDefaults";
     private const string SharedGrpc = "VitalSync.Grpc";
     private const string Infrastructure = "Infrastructure";
@@ -36,6 +39,12 @@ internal static class ReferenceRules
     {
         ["Api"] = [ServiceDefaults, SharedGrpc],
         ["MigrationService"] = [ServiceDefaults],
+    };
+
+    private static readonly Dictionary<string, string[]> RestrictedReferences = new(StringComparer.Ordinal)
+    {
+        [Web] = [ServiceDefaults, DesignSystem, BffContracts],
+        [BffContracts] = [],
     };
 
     public static IReadOnlyList<string> Violations(IReadOnlyCollection<ProjectFile> projects)
@@ -87,7 +96,7 @@ internal static class ReferenceRules
     private static bool IsAllowed(string source, Layer? sourceLayer, string target, Layer? targetLayer) =>
         (sourceLayer, targetLayer) switch
         {
-            (null, null) => true,
+            (null, null) => !RestrictedReferences.TryGetValue(source, out var allowed) || allowed.Contains(target, StringComparer.Ordinal),
             (null, { } targetService) => string.Equals(source, Bff, StringComparison.Ordinal)
                 && string.Equals(targetService.Name, GrpcContracts, StringComparison.Ordinal),
             ({ } sourceService, null) => SharedReferences.TryGetValue(sourceService.Name, out var allowed)

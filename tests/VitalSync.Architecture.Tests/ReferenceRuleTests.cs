@@ -37,6 +37,10 @@ public sealed class ReferenceRuleTests
     [InlineData("VitalSync.Bff", "VitalSync.People.IntegrationEvents")]
     [InlineData("VitalSync.Bff", "VitalSync.People.Application")]
     [InlineData("VitalSync.Web", "VitalSync.People.Grpc.Contracts")]
+    [InlineData("VitalSync.Web", "VitalSync.Bff")]
+    [InlineData("VitalSync.Web", "VitalSync.Grpc")]
+    [InlineData("VitalSync.Bff.Contracts", "VitalSync.ServiceDefaults")]
+    [InlineData("VitalSync.Bff.Contracts", "VitalSync.People.Grpc.Contracts")]
     [InlineData("VitalSync.People.Application", "VitalSync.Grpc")]
     [InlineData("VitalSync.People.MigrationService", "VitalSync.Grpc")]
     [InlineData("VitalSync.People.Grpc.Contracts", "VitalSync.Grpc")]
@@ -106,8 +110,9 @@ public sealed class ReferenceRuleTests
             new("VitalSync.ServiceDefaults", "Aspire/VitalSync.ServiceDefaults", [], []),
             new("VitalSync.Grpc", "Shared/VitalSync.Grpc", [], []),
             new("VitalSync.DesignSystem", "Frontend/VitalSync.DesignSystem", [], []),
-            new("VitalSync.Web", "Frontend/VitalSync.Web", ["VitalSync.ServiceDefaults", "VitalSync.DesignSystem"], []),
-            new("VitalSync.Bff", "Bff/VitalSync.Bff", ["VitalSync.ServiceDefaults", "VitalSync.Grpc", "VitalSync.People.Grpc.Contracts", "VitalSync.Fitness.Grpc.Contracts"], []),
+            new("VitalSync.Bff.Contracts", "Bff/VitalSync.Bff.Contracts", [], []),
+            new("VitalSync.Web", "Frontend/VitalSync.Web", ["VitalSync.ServiceDefaults", "VitalSync.DesignSystem", "VitalSync.Bff.Contracts"], []),
+            new("VitalSync.Bff", "Bff/VitalSync.Bff", ["VitalSync.ServiceDefaults", "VitalSync.Grpc", "VitalSync.Bff.Contracts",  "VitalSync.People.Grpc.Contracts", "VitalSync.Fitness.Grpc.Contracts"], []),
         ];
 
         projects.AddRange(Service("People", []));

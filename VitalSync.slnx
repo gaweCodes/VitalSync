@@ -27,6 +27,7 @@
     <Project Path="src/Aspire/VitalSync.ServiceDefaults/VitalSync.ServiceDefaults.csproj" />
   </Folder>
   <Folder Name="/src/Bff/">
+    <Project Path="src/Bff/VitalSync.Bff.Contracts/VitalSync.Bff.Contracts.csproj" />
     <Project Path="src/Bff/VitalSync.Bff/VitalSync.Bff.csproj" />
   </Folder>
   <Folder Name="/src/Frontend/">
@@ -80,5 +81,6 @@
     <Project Path="tests/VitalSync.DesignSystem.Tests/VitalSync.DesignSystem.Tests.csproj" />
     <Project Path="tests/VitalSync.DesignTokens.Contrast.Tests/VitalSync.DesignTokens.Contrast.Tests.csproj" />
     <Project Path="tests/VitalSync.ServiceDefaults.Tests/VitalSync.ServiceDefaults.Tests.csproj" />
+    <Project Path="tests/VitalSync.Web.Tests/VitalSync.Web.Tests.csproj" />
   </Folder>
 </Solution>

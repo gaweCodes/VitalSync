@@ -3,6 +3,11 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Aspire\VitalSync.ServiceDefaults\VitalSync.ServiceDefaults.csproj" />
     <ProjectReference Include="..\VitalSync.DesignSystem\VitalSync.DesignSystem.csproj" />
+    <ProjectReference Include="..\..\Bff\VitalSync.Bff.Contracts\VitalSync.Bff.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="VitalSync.Web.Tests" />
   </ItemGroup>
 
 </Project>

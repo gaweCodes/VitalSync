@@ -57,7 +57,7 @@ on the same server, whose steps run in PowerShell 7 (`pwsh`); pull requests are 
 VitalSync/
 ├── src/
 │   ├── Aspire/
-│   ├── Bff/
+│   ├── Bff/                        VitalSync.Bff | VitalSync.Bff.Contracts (REST types, shared with Web)
 │   ├── Frontend/                   VitalSync.Web | VitalSync.DesignSystem (RCL: tokens + components)
 │   ├── Services/                   People | Nutrition | Fitness | HealthAnalytics, each
 │   │                               Domain | Application | Infrastructure | Api |

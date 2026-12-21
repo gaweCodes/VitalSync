@@ -1,8 +1,10 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using VitalSync.DesignSystem.Accessibility;
 using VitalSync.DesignSystem.Patterns.Feedback;
 using VitalSync.DesignSystem.Primitives.Actions;
 using VitalSync.ServiceDefaults;
 using VitalSync.Web.Components;
+using VitalSync.Web.Profiles;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
@@ -13,6 +15,8 @@ builder.Services.AddOutputCache();
 builder.Services.AddScoped<LiveAnnouncer>();
 builder.Services.AddScoped<ToastService>();
 builder.Services.AddScoped<AlertBannerService>();
+builder.Services.TryAddSingleton(TimeProvider.System);
+builder.Services.AddHttpClient<ProfileClient>(static client => client.BaseAddress = new Uri("https+http://backend-for-frontend"));
 
 var app = builder.Build();
 

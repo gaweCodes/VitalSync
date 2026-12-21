@@ -4,9 +4,9 @@ Automated tests cover the services and their integrations. This document describ
 at which level and the principles behind it; the tools themselves are described in
 [Technologies](./technologies.md).
 
-**Status:** the services exist as skeletons; only the People service and the BFF have code beyond
-that so far. People's domain, application, infrastructure and API tests are real, and so are the
-BFF's. The other services have none yet. The test categories and the project layout below describe intent for them;
+**Status:** the services exist as skeletons; only the People service, the BFF and the profile page
+of the frontend have code beyond that so far. People's domain, application, infrastructure and API
+tests are real, and so are those of the BFF and the frontend. The other services have none yet. The test categories and the project layout below describe intent for them;
 the sections from [Design token contrast](#design-token-contrast) onward describe tests that exist.
 
 ## Test categories
@@ -124,6 +124,9 @@ service is checked the moment its folders exist. A project in a service folder t
 layer fails the test instead of being ignored. Each rule is also tested against a small composition
 of two services, so a forbidden reference is proven to be caught rather than assumed to be.
 
+The frontend may reference only the service defaults, the design system and the REST contracts of
+the BFF, never a gRPC contract of a service, and the REST contracts reference nothing.
+
 The test also requires every gRPC contract project to reference `protobuf-net` at build time, since
 without it the contract analyzers silently do not run. That the analyzers do fail the build is
 proven the same way: a small project kept beside the tests, set up like a real contract project and
@@ -162,6 +165,20 @@ in the service. The tests cover:
   called.
 - **Failures** — each gRPC status arrives as problem details with its HTTP status, and the failures
   of an invalid argument arrive with their codes, per field as the frontend names it.
+
+## The frontend
+
+The frontend's tests render a page section with bUnit and answer its calls to the BFF from a fake
+HTTP handler, with a fake clock for everything that waits. Reaching the BFF itself is left to the
+hosted composition. The tests of the profile cover:
+
+- **Loading** — the stored values are shown, a profile that is not there yet is asked for again
+  each second for a few seconds, and only then, or at once on any other failure, a message with a
+  retry appears.
+- **Saving** — the entered values are sent as the BFF expects them, stay on screen and are
+  confirmed, and an empty display name is caught before anything is sent.
+- **Failures** — a field the BFF rejects shows a fixed hint next to it, never the failure code, and
+  takes focus; any other failure is reported as a failed save.
 
 ## Aggregate conventions and persisted names
 

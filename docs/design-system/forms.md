@@ -123,7 +123,7 @@ All of this is implemented once, in [`Form`](#form), rather than repeated in eve
 takes either a `Model` or an `EditContext` — exactly one, otherwise it throws — and passes every
 other attribute through to the `<form>`.
 
-**Fields register themselves.** Every `Input`, `Checkbox`, `RadioGroup` and `Select` inside a `Form` finds it through a cascading value and
+**Fields register themselves.** Every `Input`, `Checkbox`, `RadioGroup`, `DateField` and `Select` inside a `Form` finds it through a cascading value and
 registers on first render. The form therefore knows its fields in rendering order, without the page
 listing them. A field rendered later, behind an `@if`, joins at the end of that order.
 
@@ -286,6 +286,46 @@ is where Tab would land as well.
 `--radio-radius`, which takes `--radius-full`, and `--radio-mark-size` for the dot. No colour pairing
 is new, so the group adds no contrast rules.
 
+## Date field
+
+`DateField` enters a date as three text fields — day, month and year — in a `<fieldset>`, the
+pattern of the GOV.UK design system. It inherits `InputBase<DateOnly?>`, is used with `@bind-Value`
+inside a [`Form`](#form), where it registers itself as one field, and is not meant to work
+standalone.
+
+**No date picker.** A calendar is slow for a date the user already knows, such as a date of birth,
+and the browser's native `type="date"` differs from browser to browser and reads poorly with screen
+readers. Three plain fields work the same everywhere. A picker for dates the user has to look up
+comes when a page needs one.
+
+**The group is named by its legend**, the same as [`RadioGroup`](#radio-group): `Label` is mandatory
+and becomes the `<legend>`, `Info` sits in the legend, the `<fieldset>` is named by
+`aria-labelledby` and points at the helper text or the error with `aria-describedby`, and `Disabled`
+is the native `disabled` of the `<fieldset>`. Each part has its own visible label, "Tag", "Monat"
+and "Jahr", and `inputmode="numeric"`, so a phone offers the number pad without the quirks of
+`type="number"`. The order of the parts follows the short date pattern of the current culture.
+
+**`Birthday`.** Sets `autocomplete` to `bday-day`, `bday-month` and `bday-year`, so the browser can
+fill in a date of birth, as WCAG 1.3.5 asks for fields about the user.
+
+**`Required`.** Sets the native `required` attribute on all three parts and the decorative `*` in
+the legend, as on [`Input`](#input), so a screen reader announces each part as required.
+
+**What counts as a value.** All three parts empty is no date, `null`, and no error — whether a date
+is required is the model's validation. A complete and possible date becomes the value. A year needs
+four digits; an impossible date such as 31 February is reported at once, as "Bitte gib bei *label*
+ein gültiges Datum ein.". A date with a part missing is reported as "Bitte gib bei *label* Tag,
+Monat und Jahr an.", but only once the user leaves the last part or submits: moving from day to
+month must not raise an error for the year not typed yet. While a part is missing or the date is
+impossible, the bound value stays as it was and the form cannot be submitted.
+
+**Errors follow [Input](#input)** in their look — border, fill, icon and text — on all three parts,
+each with `aria-invalid`, and the message below the group as on [`RadioGroup`](#radio-group). A
+summary link and the focus after an invalid submit go to the first part.
+
+**Tokens.** The parts use the `--input-*` tokens of [`Input`](#input). No colour pairing is new, so
+the field adds no contrast rules.
+
 ## Toggle
 
 A native `<input type="checkbox">` with `role="switch"`, restyled like [`Checkbox`](#checkbox): the
@@ -370,7 +410,7 @@ touch and keyboard all reach it the same way.
 
 **Standalone and on every field.** `Toggletip` takes `Subject` and `Text`, both mandatory; a blank
 one throws. It is phrasing content, so it sits inside a paragraph or beside a heading. `Input`,
-`Select`, `Checkbox`, `RadioGroup` and `Toggle` take the same explanation through `Info` and render
+`Select`, `Checkbox`, `RadioGroup`, `DateField` and `Toggle` take the same explanation through `Info` and render
 the toggletip beside their label, with the label as its subject. It never sits inside a `<label>`:
 a button there would become part of the field's name and take the label's clicks. It explains the
 field rather than operating it, so it stays usable when the field is disabled.

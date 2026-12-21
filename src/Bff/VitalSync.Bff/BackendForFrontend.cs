@@ -24,7 +24,8 @@ internal static class BackendForFrontend
         services.AddSingleton<RememberedPersonIds>();
         services.AddTransient<IClaimsTransformation, PersonIdentification>();
 
-        services.AddProblemDetails();
+        services.AddValidation();
+        services.AddProblemDetails(static options => options.CustomizeProblemDetails = CamelCaseFieldErrors.Apply);
         services.AddExceptionHandler<RpcFailureProblemDetails>();
 
         return services;

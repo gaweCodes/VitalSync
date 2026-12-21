@@ -1,0 +1,239 @@
+@using System.ComponentModel.DataAnnotations
+@using VitalSync.Bff.Contracts
+@using VitalSync.Web.Profiles
+@implements IDisposable
+@inject ProfileClient Profiles
+@inject TimeProvider Time
+@inject ToastService Toasts
+
+<section class="personal-details" aria-labelledby="personal-details-heading">
+    <h2 @ref="_heading" id="personal-details-heading" class="personal-details__heading" tabindex="-1">Persönliche Angaben</h2>
+
+    @if (_editContext is not null)
+    {
+        <Form EditContext="_editContext" OnValidSubmit="SaveAsync">
+            <DataAnnotationsValidator />
+
+            <Input @ref="_displayNameField"
+                   TValue="string"
+                   @bind-Value="_model.DisplayName"
+                   Label="Anzeigename"
+                   Required="true"
+                   autocomplete="nickname" />
+
+            <DateField @ref="_dateOfBirthField"
+                       @bind-Value="_model.DateOfBirth"
+                       Label="Geburtsdatum"
+                       Birthday="true" />
+
+            <RadioGroup @ref="_biologicalSexField"
+                        TValue="BiologicalSex?"
+                        @bind-Value="_model.BiologicalSex"
+                        Label="Biologisches Geschlecht"
+                        HelperText="@BiologicalSexHelp">
+                <RadioOption Value="@((BiologicalSex?)BiologicalSex.Female)" Label="Weiblich" />
+                <RadioOption Value="@((BiologicalSex?)BiologicalSex.Male)" Label="Männlich" />
+                <RadioOption Value="@((BiologicalSex?)BiologicalSex.Diverse)" Label="Divers" />
+                <RadioOption Value="@((BiologicalSex?)null)" Label="Keine Angabe" />
+            </RadioGroup>
+
+            <Button Variant="ButtonVariant.Primary" Type="submit">Speichern</Button>
+        </Form>
+    }
+    else if (_failed)
+    {
+        <Alert @ref="_failure"
+               Variant="AlertVariant.Critical"
+               Title="Profil nicht geladen"
+               HeadingLevel="3"
+               Announce="true">
+            <ChildContent>Deine persönlichen Angaben sind gerade nicht erreichbar.</ChildContent>
+            <Action>
+                <Button Variant="ButtonVariant.Secondary" Loading="_retrying" OnClick="RetryAsync">Erneut versuchen</Button>
+            </Action>
+        </Alert>
+    }
+    else
+    {
+        <Spinner Label="@LoadingLabel" />
+    }
+</section>
+
+@code {
+    private const string LoadingLabel = "Profil wird geladen\u00A0…";
+    private const string RejectedInput = "Bitte Eingabe prüfen";
+    private const string BiologicalSexHelp = "Kalorienbedarf und ähnliche Berechnungen beruhen auf Formeln, die nur weiblich und männlich unterscheiden. Mit «Divers» oder «Keine Angabe» sind sie nicht verfügbar. Willst du sie nutzen, wähle das biologische Geschlecht, das für deinen Körper am ehesten zutrifft.";
+
+    private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly PersonalDetailsModel _model = new();
+    private EditContext? _editContext;
+    private ValidationMessageStore? _serverErrors;
+    private ElementReference _heading;
+    private Alert? _failure;
+    private Input<string>? _displayNameField;
+    private DateField? _dateOfBirthField;
+    private RadioGroup<BiologicalSex?>? _biologicalSexField;
+    private bool _failed;
+    private bool _retrying;
+    private Func<ValueTask>? _pendingFocus;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await LoadAsync().ConfigureAwait(true);
+            return;
+        }
+
+        if (_pendingFocus is { } focus)
+        {
+            _pendingFocus = null;
+            await focus().ConfigureAwait(true);
+        }
+    }
+
+    private async Task RetryAsync()
+    {
+        _retrying = true;
+        StateHasChanged();
+        await LoadAsync().ConfigureAwait(true);
+        _retrying = false;
+        _pendingFocus = _editContext is not null ? () => _heading.FocusAsync() : () => _failure!.FocusAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        ProfileReading reading;
+        try
+        {
+            reading = await ReadPatientlyAsync(_lifetime.Token).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (reading is ProfileReading.Found found)
+        {
+            Show(found.Profile);
+        }
+        else
+        {
+            _failed = true;
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task<ProfileReading> ReadPatientlyAsync(CancellationToken cancellationToken)
+    {
+        var deadline = Time.GetUtcNow() + Patience;
+
+        while (true)
+        {
+            var reading = await Profiles.ReadAsync(cancellationToken).ConfigureAwait(true);
+            if (reading is not ProfileReading.Missing || Time.GetUtcNow() + RetryInterval > deadline)
+            {
+                return reading;
+            }
+
+            await Task.Delay(RetryInterval, Time, cancellationToken).ConfigureAwait(true);
+        }
+    }
+
+    private void Show(ProfileDocument profile)
+    {
+        _model.DisplayName = profile.DisplayName;
+        _model.DateOfBirth = profile.DateOfBirth;
+        _model.BiologicalSex = profile.BiologicalSex;
+
+        _editContext = new EditContext(_model);
+        _serverErrors = new ValidationMessageStore(_editContext);
+        _editContext.OnFieldChanged += ForgetServerError;
+        _editContext.OnValidationRequested += ForgetServerErrors;
+    }
+
+    private async Task SaveAsync()
+    {
+        var profile = new ProfileDocument(_model.DisplayName!, _model.DateOfBirth, _model.BiologicalSex);
+
+        ProfileChange change;
+        try
+        {
+            change = await Profiles.ChangeAsync(profile, _lifetime.Token).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+            return;
+        }
+
+        switch (change)
+        {
+            case ProfileChange.Saved:
+                Toasts.ShowSuccess("Profil gespeichert", "Deine persönlichen Angaben sind gespeichert.");
+                break;
+            case ProfileChange.Rejected rejected when MarkRejected(rejected.Fields) is { } firstRejected:
+                _pendingFocus = firstRejected;
+                break;
+            default:
+                Toasts.ShowCritical("Speichern fehlgeschlagen", "Deine Angaben sind nicht gespeichert. Versuche es noch einmal.");
+                break;
+        }
+    }
+
+    private Func<ValueTask>? MarkRejected(IReadOnlyList<string> fields)
+    {
+        (string Name, Func<ValueTask> Focus)[] candidates =
+        [
+            (nameof(PersonalDetailsModel.DisplayName), () => _displayNameField!.FocusAsync()),
+            (nameof(PersonalDetailsModel.DateOfBirth), () => _dateOfBirthField!.FocusAsync()),
+            (nameof(PersonalDetailsModel.BiologicalSex), () => _biologicalSexField!.FocusAsync()),
+        ];
+
+        Func<ValueTask>? first = null;
+        foreach (var (name, focus) in candidates)
+        {
+            if (fields.Contains(name, StringComparer.OrdinalIgnoreCase))
+            {
+                _serverErrors!.Add(new FieldIdentifier(_model, name), RejectedInput);
+                first ??= focus;
+            }
+        }
+
+        if (first is not null)
+        {
+            _editContext!.NotifyValidationStateChanged();
+        }
+
+        return first;
+    }
+
+    private void ForgetServerError(object? sender, FieldChangedEventArgs e) => _serverErrors!.Clear(e.FieldIdentifier);
+
+    private void ForgetServerErrors(object? sender, ValidationRequestedEventArgs e) => _serverErrors!.Clear();
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+
+        if (_editContext is not null)
+        {
+            _editContext.OnFieldChanged -= ForgetServerError;
+            _editContext.OnValidationRequested -= ForgetServerErrors;
+        }
+    }
+
+    private sealed class PersonalDetailsModel
+    {
+        [Required(ErrorMessage = "Bitte gib einen Anzeigenamen ein.")]
+        public string? DisplayName { get; set; }
+
+        public DateOnly? DateOfBirth { get; set; }
+
+        public BiologicalSex? BiologicalSex { get; set; }
+    }
+}

@@ -1,16 +1,16 @@
 using System.Text.Json.Serialization;
 
-namespace VitalSync.Bff.Profile;
+namespace VitalSync.Bff.Contracts;
 
 [JsonConverter(typeof(JsonStringEnumConverter<BiologicalSex>))]
-internal enum BiologicalSex
+public enum BiologicalSex
 {
     [JsonStringEnumMemberName("female")]
-    Female = 1,
+    Female = 0,
 
     [JsonStringEnumMemberName("male")]
-    Male = 2,
+    Male = 1,
 
     [JsonStringEnumMemberName("diverse")]
-    Diverse = 3,
+    Diverse = 2,
 }

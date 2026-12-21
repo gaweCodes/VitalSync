@@ -1,0 +1,117 @@
+.vs-date-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+    font-family: var(--font-family-ui);
+}
+
+.vs-date-field__legend {
+    display: flex;
+    align-items: center;
+    gap: var(--toggletip-spacing);
+    margin-block-end: var(--space-1);
+    padding: 0;
+    color: var(--input-text-color);
+    font-size: var(--font-size-200);
+    font-weight: var(--font-weight-semibold);
+}
+
+.vs-date-field__required-marker {
+    margin-inline-start: var(--space-2);
+    color: currentColor;
+}
+
+.vs-date-field__parts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+}
+
+.vs-date-field__part {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.vs-date-field__part-label {
+    color: var(--input-text-color);
+    font-size: var(--font-size-100);
+}
+
+.vs-date-field__control {
+    box-sizing: border-box;
+    inline-size: calc(3ch + 2 * var(--input-padding-inline) + 2 * var(--input-border-width));
+    min-height: var(--input-height);
+    padding-inline: var(--input-padding-inline);
+    background-color: var(--input-background);
+    border: var(--input-border-width) solid var(--input-border-color);
+    border-radius: var(--input-radius);
+    color: var(--input-text-color);
+    font-family: inherit;
+    font-size: var(--font-size-200);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--line-height-tight);
+    transition: border-color var(--motion-duration-fast) var(--motion-easing);
+}
+
+.vs-date-field__part--year .vs-date-field__control {
+    inline-size: calc(5ch + 2 * var(--input-padding-inline) + 2 * var(--input-border-width));
+}
+
+    .vs-date-field__control:hover {
+        border-color: var(--input-border-color-hover);
+    }
+
+    .vs-date-field__control:focus {
+        outline: none;
+        border-color: var(--input-border-color-focus);
+        box-shadow: inset 0 0 0 calc(var(--input-border-width-focus) - var(--input-border-width)) var(--input-border-color-focus);
+    }
+
+    .vs-date-field__control:focus-visible {
+        outline: var(--focus-ring-width) solid var(--focus-ring-color);
+        outline-offset: var(--focus-ring-offset);
+        box-shadow: inset 0 0 0 calc(var(--input-border-width-focus) - var(--input-border-width)) var(--input-border-color-focus),
+                    0 0 0 var(--focus-ring-offset) var(--focus-ring-offset-color);
+    }
+
+.vs-date-field__control--error,
+.vs-date-field__control--error:hover {
+    background-color: var(--input-background-error);
+    border-color: var(--input-border-color-error);
+}
+
+.vs-date-field__control:disabled,
+.vs-date-field__control:disabled:hover {
+    background-color: var(--input-background-disabled);
+    border-color: var(--input-border-color-disabled);
+    color: var(--input-text-color-disabled);
+    cursor: not-allowed;
+}
+
+.vs-date-field__helper {
+    margin: 0;
+    color: var(--input-helper-text-color);
+    font-size: var(--font-size-100);
+}
+
+.vs-date-field__error {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin: 0;
+    color: var(--input-error-text-color);
+    font-size: var(--font-size-100);
+}
+
+.vs-date-field__error-icon {
+    display: inline-flex;
+    width: var(--input-icon-size);
+    height: var(--input-icon-size);
+    color: var(--input-error-icon-color);
+    flex-shrink: 0;
+}

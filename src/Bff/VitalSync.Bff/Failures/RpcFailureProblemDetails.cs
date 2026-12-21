@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Grpc.Core;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -45,6 +44,6 @@ internal sealed class RpcFailureProblemDetails(IProblemDetailsService problemDet
 
     private static Dictionary<string, string[]> FieldErrors(RpcException exception) =>
         FailureStatusMapping.ToFailures(exception)
-            .GroupBy(static failure => failure.Target is null ? string.Empty : JsonNamingPolicy.CamelCase.ConvertName(failure.Target))
+            .GroupBy(static failure => failure.Target ?? string.Empty)
             .ToDictionary(static field => field.Key, static field => field.Select(static failure => failure.Code).ToArray());
 }

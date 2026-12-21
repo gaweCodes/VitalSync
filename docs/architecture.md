@@ -28,7 +28,11 @@ These rules are mandatory.
 1. **The frontend talks to the BFF and to nothing else.** It never calls a microservice directly.
    This keeps the UI independent of the service topology and gives cross-cutting concerns such as
    authentication, aggregation and response shaping a single place to live.
-2. **The BFF exposes REST to the frontend.** HTTP and JSON, consumed by the Blazor client.
+2. **The BFF exposes REST to the frontend.** HTTP and JSON, consumed by the Blazor client. The
+   types of that JSON live in `src/Bff/VitalSync.Bff.Contracts`, referenced by the BFF and the
+   frontend alike, so a change on one side that the other does not follow breaks the build instead
+   of a request. The frontend runs as Blazor Interactive Server and calls the BFF on the server,
+   through a typed `HttpClient` addressed by the Aspire resource name, never from the browser.
 3. **The BFF talks to the microservices via code-first gRPC.** Contracts are written in C# rather
    than in hand-authored `.proto` files, so they stay next to the code that consumes them.
 4. **Microservices communicate asynchronously only.** There is no synchronous service-to-service
@@ -72,8 +76,9 @@ or ends in a conflict is repeated exactly once, as described in
 argument becomes 400, permission denied 403, not found 404, a conflict 409 and a broken business
 rule 422; anything else is a server error. A 400 lists the failure codes per field, the field named
 as in the JSON the frontend sent, so the frontend chooses the message to show. The BFF checks only
-the shape of a request — a required field is present, an enum value is known — and answers a
-shape error the same way, with a code of its own; every business rule stays with the service.
+the shape of a request — a required field is present, an enum value is known — with the standard
+validation of ASP.NET Core on the REST contracts, and answers a shape error the same way, with a
+code of its own and the field named in camelCase; every business rule stays with the service.
 
 ## Service anatomy
 

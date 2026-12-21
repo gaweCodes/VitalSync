@@ -1,7 +1,9 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
+using VitalSync.Bff.Contracts;
 using VitalSync.Bff.Identity;
 using VitalSync.People.Grpc.Contracts;
+using BiologicalSex = VitalSync.Bff.Contracts.BiologicalSex;
 using ContractBiologicalSex = VitalSync.People.Grpc.Contracts.BiologicalSex;
 
 namespace VitalSync.Bff.Profile;
@@ -31,18 +33,12 @@ internal static class ProfileEndpoints
         return TypedResults.Ok(new ProfileDocument(reply.DisplayName, reply.DateOfBirth, ToDocument(reply.BiologicalSex)));
     }
 
-    private static async Task<Results<NoContent, ValidationProblem>> ChangeAsync(
+    private static async Task<NoContent> ChangeAsync(
         ProfileDocument profile,
         ClaimsPrincipal user,
         IProfileService profiles,
         CancellationToken cancellationToken)
     {
-        var shapeErrors = profile.ShapeErrors();
-        if (shapeErrors.Count > 0)
-        {
-            return TypedResults.ValidationProblem(shapeErrors);
-        }
-
         var request = new ChangeProfileRequest
         {
             PersonId = PersonClaims.PersonIdOf(user),

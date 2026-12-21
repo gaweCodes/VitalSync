@@ -1,0 +1,105 @@
+@page "/design-system/date-field"
+@layout GalleryLayout
+@rendermode InteractiveServer
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Components.Forms
+
+<PageTitle>Datumsfeld · Design System · VitalSync</PageTitle>
+
+<h1>Datumsfeld (<code>DateField</code>)</h1>
+<p>
+    Ein Datum aus drei Textfeldern für Tag, Monat und Jahr, gebunden an einen
+    <code>DateOnly?</code>. Die Gruppe ist ein <code>fieldset</code>, ihr <code>Label</code> die
+    <code>legend</code>; die Reihenfolge der Felder folgt der Sprache. Es gibt keinen Kalender:
+    Ein bekanntes Datum wie das Geburtsdatum ist so schneller und für alle zugänglich einzugeben.
+    Leer bleibt das Datum leer; fehlt ein Teil, meldet das Feld es, sobald du die Gruppe verlässt
+    oder absendest. Innerhalb eines <a href="design-system/form"><code>Form</code></a> meldet sich
+    das Feld selbst an. Die Begründungen stehen in
+    <a href="https://github.com/gaweCodes/VitalSync/blob/main/docs/design-system/forms.md#date-field">docs/design-system/forms.md</a>.
+</p>
+
+<div class="vs-gallery__themes">
+    @foreach (var demo in _themes)
+    {
+        <section data-theme="@demo.Theme" class="vs-gallery__theme-panel">
+            <h2>@demo.Title</h2>
+
+            <h3>Formular</h3>
+            <Form Model="demo.Form" OnValidSubmit="demo.MarkSubmitted">
+                <DataAnnotationsValidator />
+
+                <DateField @bind-Value="demo.Form.DateOfBirth" Label="Geburtsdatum" Birthday="true" Required="true" HelperText="Zum Beispiel 24. 12. 1985." />
+
+                <Button Variant="ButtonVariant.Primary" Type="submit">Absenden</Button>
+
+                <p role="status" class="vs-gallery__status">@(demo.Submitted ? "Gesendet." : null)</p>
+            </Form>
+
+            <h3>Zustände</h3>
+            <Form EditContext="demo.States">
+                <DateField @bind-Value="demo.StatesModel.Empty" Label="Leer" />
+
+                <DateField @bind-Value="demo.StatesModel.Filled" Label="Ausgefüllt" />
+
+                <DateField @bind-Value="demo.StatesModel.Invalid" Label="Mit Fehler" />
+
+                <DateField @bind-Value="demo.StatesModel.Disabled" Label="Deaktiviert" Disabled="true" HelperText="Kann nicht geändert werden." />
+            </Form>
+        </section>
+    }
+</div>
+
+<h2>Verwendung</h2>
+<pre><code>&lt;Form Model="model" OnValidSubmit="Save"&gt;
+    &lt;DataAnnotationsValidator /&gt;
+
+    &lt;DateField @@bind-Value="model.DateOfBirth" Label="Geburtsdatum" Birthday="true" /&gt;
+&lt;/Form&gt;
+</code></pre>
+
+@code {
+    private readonly ThemeDemo[] _themes = [new("light", "Hell"), new("dark", "Dunkel")];
+
+    private sealed class ThemeDemo
+    {
+        public ThemeDemo(string theme, string title)
+        {
+            Theme = theme;
+            Title = title;
+            States = new EditContext(StatesModel);
+            var messages = new ValidationMessageStore(States);
+            messages.Add(States.Field(nameof(StatesDemoModel.Invalid)), "Bitte gib bei Mit Fehler ein gültiges Datum ein.");
+        }
+
+        public string Theme { get; }
+
+        public string Title { get; }
+
+        public DemoModel Form { get; } = new();
+
+        public StatesDemoModel StatesModel { get; } = new();
+
+        public EditContext States { get; }
+
+        public bool Submitted { get; private set; }
+
+        public void MarkSubmitted() => Submitted = true;
+    }
+
+    private sealed class DemoModel
+    {
+        [Required(ErrorMessage = "Bitte gib dein Geburtsdatum an.")]
+        public DateOnly? DateOfBirth { get; set; }
+    }
+
+    private sealed class StatesDemoModel
+    {
+        public DateOnly? Empty { get; set; }
+
+        public DateOnly? Filled { get; set; } = new(1985, 12, 24);
+
+        public DateOnly? Invalid { get; set; }
+
+        public DateOnly? Disabled { get; set; } = new(1990, 6, 1);
+    }
+}
