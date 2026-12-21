@@ -113,7 +113,9 @@ describes.
 field number used twice or outside the valid range, or a gRPC method whose message is not a
 contract, fails the build. **`protobuf-net.Grpc.ClientFactory`** builds the BFF's clients from
 those contracts and registers them with ASP.NET Core's HTTP client factory, so a call goes through
-the same service discovery, resilience and telemetry as any other outgoing request.
+the same service discovery, resilience and telemetry as any other outgoing request. A gRPC channel
+accepts only a single scheme in its address, not service discovery's `https+http`, so the BFF names a
+service with `https` and, where plain HTTP is allowed, as in the hosted system, with `http`.
 **`Grpc.StatusProto`** provides gRPC's standard error model, in which
 `src/Shared/VitalSync.Grpc` carries failures from a service to the BFF; see
 [Architecture](./architecture.md#communication-rules).

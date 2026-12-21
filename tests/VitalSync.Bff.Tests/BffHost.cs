@@ -33,9 +33,9 @@ internal sealed class BffHost : IAsyncDisposable
         builder.Logging.ClearProviders();
         var identityService = Substitute.For<IIdentityService>();
         var profileService = Substitute.For<IProfileService>();
+        builder.Services.AddBackendForFrontend();
         builder.Services.AddSingleton(identityService);
         builder.Services.AddSingleton(profileService);
-        builder.Services.AddBackendForFrontend();
         builder.Services.AddHealthChecks();
 
         var app = builder.Build();

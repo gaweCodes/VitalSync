@@ -165,12 +165,16 @@ in the service. The tests cover:
   called.
 - **Failures** — each gRPC status arrives as problem details with its HTTP status, and the failures
   of an invalid argument arrive with their codes, per field as the frontend names it.
+- **The hosted path** — a profile is read and changed through the real gRPC clients against a
+  service that, like a hosted one, accepts only HTTP/2 without TLS and is found through service
+  discovery with plain HTTP allowed. That service is a fake answering the contracts, so the test
+  needs no container.
 
 ## The frontend
 
 The frontend's tests render a page section with bUnit and answer its calls to the BFF from a fake
-HTTP handler, with a fake clock for everything that waits. Reaching the BFF itself is left to the
-hosted composition. The tests of the profile cover:
+HTTP handler, with a fake clock for everything that waits. Whether the frontend reaches the BFF is not
+tested automatically; the test of the running system starts at the BFF. The tests of the profile cover:
 
 - **Loading** — the stored values are shown, a profile that is not there yet is asked for again
   each second for a few seconds, and only then, or at once on any other failure, a message with a
@@ -254,7 +258,12 @@ container, so it runs with the fast tests.
 
 What the published file cannot show is whether the composed system starts. A second test therefore
 runs the AppHost as during development, in containers that keep no data: People's migration worker
-has to exit successfully, and People's service has to become healthy after it. It needs Docker and
+has to exit successfully, and People's service has to become healthy after it. A test of the same
+running system then changes the profile through the BFF's REST endpoint and reads it back, so the
+whole path from the BFF over gRPC into People's write and read databases is covered. A person is
+created asynchronously after the first sign-in and a profile is read from the read database, so the
+test repeats the change while the person is not found yet and the reading until the change is
+visible. Both tests share one running system. They need Docker and
 a trusted ASP.NET development certificate, because the AppHost checks the services' health over
 HTTPS. The CI workflow creates and trusts it before the tests run, and fails if it is still not
 trusted.

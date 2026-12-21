@@ -1,84 +1,93 @@
-using System.ComponentModel;
-using System.Diagnostics;
-using System.Security.Cryptography;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
 
 namespace VitalSync.AppHost.Tests;
 
-public class LocalAppHostTests
+public sealed class LocalAppHostTests(LocalAppHost host) : IClassFixture<LocalAppHost>
 {
-    private const string RequireContainersVariable = "THESSERA_REQUIRE_CONTAINERS";
+    private const string BackendForFrontend = "backend-for-frontend";
 
-    private static readonly TimeSpan Patience = TimeSpan.FromMinutes(5);
+    private static readonly Uri Profile = new("/api/profile", UriKind.Relative);
+    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(500);
 
     [Fact]
     public async Task PeopleMigrationWorker_PreparesPeopleAndExitsSoThatItsServiceBecomesHealthy()
     {
-        var dockerUnavailable = await DockerUnavailableReasonAsync();
-        Assert.SkipWhen(
-            dockerUnavailable is not null && Environment.GetEnvironmentVariable(RequireContainersVariable) != "1",
-            dockerUnavailable ?? string.Empty);
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        timeout.CancelAfter(Patience);
+        Assert.SkipWhen(host.SkipReason is not null, host.SkipReason ?? string.Empty);
+        using var timeout = Timeout();
 
-        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.VitalSync_AppHost>(
-            [
-                $"--Parameters:vitalsync-keys-master-key={RandomSecret()}",
-                "--Parameters:people-pseudonym-secret-version=1",
-                $"--Parameters:people-pseudonym-secret-1={RandomSecret()}",
-            ],
-            timeout.Token);
-        WithoutDataVolumes(builder);
-        await using var app = await builder.BuildAsync(timeout.Token);
-        await app.StartAsync(timeout.Token);
-
-        var worker = await app.ResourceNotifications.WaitForResourceAsync(
+        var worker = await host.App.ResourceNotifications.WaitForResourceAsync(
             "people-migration-service",
             resource => KnownResourceStates.TerminalStates.Contains(resource.Snapshot.State?.Text),
             timeout.Token);
         Assert.Equal(0, worker.Snapshot.ExitCode);
-        await app.ResourceNotifications.WaitForResourceHealthyAsync("people-service", timeout.Token);
+        await host.App.ResourceNotifications.WaitForResourceHealthyAsync("people-service", timeout.Token);
     }
 
-    private static void WithoutDataVolumes(IDistributedApplicationTestingBuilder builder)
+    [Fact]
+    public async Task The_BFF_changes_the_profile_in_the_People_service_and_reads_it_back()
     {
-        foreach (var container in builder.Resources.OfType<ContainerResource>())
+        Assert.SkipWhen(host.SkipReason is not null, host.SkipReason ?? string.Empty);
+        using var timeout = Timeout();
+        await host.App.ResourceNotifications.WaitForResourceHealthyAsync(BackendForFrontend, timeout.Token);
+        using var client = host.App.CreateHttpClient(BackendForFrontend, "https");
+        var displayName = $"Jane {Guid.NewGuid():N}";
+
+        await ChangeProfileAsync(
+            client,
+            new { displayName, dateOfBirth = "1985-12-24", biologicalSex = "female" },
+            timeout.Token);
+        var profile = await ProfileNamedAsync(client, displayName, timeout.Token);
+
+        Assert.Equal("1985-12-24", profile.GetProperty("dateOfBirth").GetString());
+        Assert.Equal("female", profile.GetProperty("biologicalSex").GetString());
+    }
+
+    private static async Task ChangeProfileAsync(HttpClient client, object profile, CancellationToken cancellationToken)
+    {
+        while (true)
         {
-            foreach (var volume in container.Annotations.OfType<ContainerMountAnnotation>()
-                .Where(mount => mount.Type == ContainerMountType.Volume)
-                .ToList())
+            using var response = await client.PutAsJsonAsync(Profile, profile, cancellationToken);
+            if (response.StatusCode == HttpStatusCode.NoContent)
             {
-                container.Annotations.Remove(volume);
+                return;
             }
+
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            await Task.Delay(PollInterval, cancellationToken);
         }
     }
 
-    private static string RandomSecret() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-
-    private static async Task<string?> DockerUnavailableReasonAsync()
+    private static async Task<JsonElement> ProfileNamedAsync(HttpClient client, string displayName, CancellationToken cancellationToken)
     {
-        try
+        while (true)
         {
-            using var docker = Process.Start(new ProcessStartInfo("docker", "info")
+            using var response = await client.GetAsync(Profile, cancellationToken);
+            if (response.StatusCode == HttpStatusCode.OK)
             {
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-            });
-            if (docker is null)
+                using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+                if (document.RootElement.GetProperty("displayName").GetString() == displayName)
+                {
+                    return document.RootElement.Clone();
+                }
+            }
+            else
             {
-                return "Docker could not be started.";
+                Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
             }
 
-            await docker.StandardOutput.ReadToEndAsync();
-            await docker.StandardError.ReadToEndAsync();
-            await docker.WaitForExitAsync();
-            return docker.ExitCode == 0 ? null : "Docker is not running.";
+            await Task.Delay(PollInterval, cancellationToken);
         }
-        catch (Win32Exception exception)
-        {
-            return $"Docker is not installed: {exception.Message}";
-        }
+    }
+
+    private static CancellationTokenSource Timeout()
+    {
+        var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(LocalAppHost.Patience);
+        return timeout;
     }
 }

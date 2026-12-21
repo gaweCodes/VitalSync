@@ -117,7 +117,9 @@ byte. The management port stays on HTTP/1.1, so Docker and anyone checking by ha
 endpoints with an ordinary request. Both ports are set as named Kestrel endpoints in the service's
 environment. The list of plain ports that Aspire and the .NET container image otherwise pass to
 every project is set empty for such a service, because Kestrel would otherwise warn at each start
-that its endpoints override those ports. People's service is the first of them.
+that its endpoints override those ports. People's service is the first of them. Because plain HTTP is
+allowed in the container network, the BFF addresses such a service over `http` there, and over
+`https` during development.
 
 ### OpenBao
 
