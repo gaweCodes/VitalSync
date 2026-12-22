@@ -160,11 +160,13 @@ in the service. The tests cover:
   requests, an answer without a person and a conflict are each repeated exactly once, and a person
   that no longer exists is forgotten and signed in again on the next request. A health check does
   not sign in.
-- **Mapping** — a profile is read and changed with every field mapped between JSON and the
-  contract, and a request whose shape is wrong is rejected with a code before any service is
-  called.
+- **Mapping** — a profile and the preferences are read and changed with every field mapped between
+  JSON and the contract, the time zones arrive with their former names, and a request whose shape is
+  wrong, such as a first day of the week that does not exist, is rejected with a code before any
+  service is called.
 - **Failures** — each gRPC status arrives as problem details with its HTTP status, and the failures
-  of an invalid argument arrive with their codes, per field as the frontend names it.
+  of an invalid argument arrive with their codes, per field as the frontend names it, such as a time
+  zone People does not know.
 - **The hosted path** — a profile is read and changed through the real gRPC clients against a
   service that, like a hosted one, accepts only HTTP/2 without TLS and is found through service
   discovery with plain HTTP allowed. That service is a fake answering the contracts, so the test
@@ -174,15 +176,21 @@ in the service. The tests cover:
 
 The frontend's tests render a page section with bUnit and answer its calls to the BFF from a fake
 HTTP handler, with a fake clock for everything that waits. Whether the frontend reaches the BFF is not
-tested automatically; the test of the running system starts at the BFF. The tests of the profile cover:
+tested automatically; the test of the running system starts at the BFF. The tests of the profile's
+personal details and its calendar section cover:
 
-- **Loading** — the stored values are shown, a profile that is not there yet is asked for again
+- **Loading** — the stored values are shown, values that are not there yet are asked for again
   each second for a few seconds, and only then, or at once on any other failure, a message with a
-  retry appears.
+  retry appears. The calendar section also fails when the list of time zones cannot be read.
 - **Saving** — the entered values are sent as the BFF expects them, stay on screen and are
-  confirmed, and an empty display name is caught before anything is sent.
+  confirmed, and an empty display name or time zone is caught before anything is sent. A time zone
+  found under a former name is saved under its canonical one.
 - **Failures** — a field the BFF rejects shows a fixed hint next to it, never the failure code, and
   takes focus; any other failure is reported as a failed save.
+- **The device's time zone** — when the zone the device reports, also under a former name, differs
+  from the one in the field, a hint offers it; taking it fills the field and moves focus there
+  without saving, and replaces text that matched no zone. A zone that is not in the list, or none
+  at all, shows no hint.
 
 ## Aggregate conventions and persisted names
 
