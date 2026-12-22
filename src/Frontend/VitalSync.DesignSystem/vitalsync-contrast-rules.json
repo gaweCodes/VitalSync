@@ -377,6 +377,62 @@
       "requirement": "non-text"
     },
     {
+      "id": "combobox-icon-on-input-background",
+      "criterion": "1.4.11",
+      "description": "Arrow that marks a combobox as a field with a list, inside a resting field",
+      "foreground": "--combobox-icon-color",
+      "background": "--input-background",
+      "requirement": "non-text"
+    },
+    {
+      "id": "combobox-icon-on-input-error-background",
+      "criterion": "1.4.11",
+      "description": "Arrow that marks a combobox as a field with a list, inside a field that is showing an error",
+      "foreground": "--combobox-icon-color",
+      "background": "--input-background-error",
+      "requirement": "non-text"
+    },
+    {
+      "id": "combobox-option-text-on-popup-background",
+      "criterion": "1.4.3",
+      "description": "Option of an open combobox list, and the check mark of the chosen one, at rest",
+      "foreground": "--combobox-option-text-color",
+      "background": "--combobox-popup-background",
+      "requirement": "text-normal"
+    },
+    {
+      "id": "combobox-option-text-on-hover-background",
+      "criterion": "1.4.3",
+      "description": "Option of an open combobox list under the pointer",
+      "foreground": "--combobox-option-text-color",
+      "background": "--combobox-option-background-hover",
+      "requirement": "text-normal"
+    },
+    {
+      "id": "combobox-option-text-on-active-background",
+      "criterion": "1.4.3",
+      "description": "Option of an open combobox list that the arrow keys have reached",
+      "foreground": "--combobox-option-text-color",
+      "background": "--combobox-option-background-active",
+      "requirement": "text-normal"
+    },
+    {
+      "id": "combobox-option-indicator-on-active-background",
+      "criterion": "1.4.11",
+      "description": "Bar that marks the option the arrow keys have reached, beside its background",
+      "foreground": "--combobox-option-indicator-color",
+      "background": "--combobox-option-background-active",
+      "requirement": "non-text"
+    },
+    {
+      "id": "combobox-empty-text-on-popup-background",
+      "criterion": "1.4.3",
+      "description": "Text saying that no option matches what was typed into a combobox",
+      "foreground": "--combobox-empty-text-color",
+      "background": "--combobox-popup-background",
+      "requirement": "text-normal"
+    },
+    {
       "id": "toggletip-icon-on-background",
       "criterion": "1.4.11",
       "description": "Info icon that is the only visible part of a help button, on the page background",

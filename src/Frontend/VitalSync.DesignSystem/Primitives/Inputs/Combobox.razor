@@ -1,0 +1,500 @@
+@namespace VitalSync.DesignSystem.Primitives.Inputs
+@typeparam TValue
+@inherits InputBase<TValue>
+@implements IFormField
+@implements IAsyncDisposable
+@attribute [CascadingTypeParameter(nameof(TValue))]
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.JSInterop
+@using System.Globalization
+@inject IJSRuntime JS
+@inject LiveAnnouncer Announcer
+
+<CascadingValue Value="this" IsFixed="true">
+    @ChildContent
+</CascadingValue>
+
+<div class="vs-combobox">
+    <div class="vs-combobox__label-row">
+        <label id="@LabelId" for="@_inputId" class="vs-combobox__label">
+            @Label
+            @if (Required)
+            {
+                <span class="vs-combobox__required-marker" aria-hidden="true">*</span>
+            }
+        </label>
+        @if (!string.IsNullOrWhiteSpace(Info))
+        {
+            <Toggletip Subject="@Label" Text="@Info" />
+        }
+    </div>
+
+    <div class="vs-combobox__field">
+        <input @attributes="AdditionalAttributes"
+               @ref="Element"
+               id="@_inputId"
+               type="text"
+               role="combobox"
+               class="vs-combobox__control"
+               autocomplete="off"
+               aria-autocomplete="list"
+               aria-expanded="@(IsListShown ? "true" : "false")"
+               aria-controls="@(IsListShown ? ListboxId : null)"
+               aria-activedescendant="@ActiveDescendant"
+               required="@Required"
+               disabled="@Disabled"
+               aria-invalid="@(HasError ? "true" : "false")"
+               aria-describedby="@DescribedBy"
+               value="@DisplayText"
+               @oninput="HandleInput"
+               @onkeydown="HandleKeyDown"
+               @onclick="HandleClick"
+               @onblur="HandleBlur" />
+        <span class="vs-combobox__icon" aria-hidden="true">
+            <SystemIcon Name="SystemIconName.CaretDown" />
+        </span>
+        @if (_open)
+        {
+            <div class="vs-combobox__popup" @onmousedown:preventDefault="true">
+                @if (_matches.Count > 0)
+                {
+                    <ul @key="_filterVersion" id="@ListboxId" role="listbox" aria-labelledby="@LabelId" class="vs-combobox__listbox">
+                        @for (var index = 0; index < _matches.Count; index++)
+                        {
+                            var option = _matches[index];
+                            var active = index == _active;
+                            <li @key="option"
+                                id="@OptionId(option)"
+                                role="option"
+                                class="@(active ? "vs-combobox__option vs-combobox__option--active" : "vs-combobox__option")"
+                                aria-selected="@(active ? "true" : null)"
+                                @onclick="() => Choose(option)">
+                                <span class="vs-combobox__check" aria-hidden="true">
+                                    @if (IsChosen(option))
+                                    {
+                                        <SystemIcon Name="SystemIconName.Check" />
+                                    }
+                                </span>
+                                <span>@option.Label</span>
+                            </li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <p class="vs-combobox__empty">@MatchCountText(0)</p>
+                }
+            </div>
+        }
+    </div>
+
+    @if (HasError)
+    {
+        <p id="@ErrorId" class="vs-combobox__error">
+            <span class="vs-combobox__error-icon" aria-hidden="true">
+                <SystemIcon Name="SystemIconName.XCircle" />
+            </span>
+            @CurrentErrors.First()
+        </p>
+    }
+    else if (!string.IsNullOrEmpty(HelperText))
+    {
+        <p id="@HelperId" class="vs-combobox__helper">@HelperText</p>
+    }
+</div>
+
+@code {
+    private const string ModulePath = "./_content/VitalSync.DesignSystem/Primitives/Inputs/Combobox.razor.js";
+    private static readonly CompareInfo SearchComparison = CultureInfo.InvariantCulture.CompareInfo;
+
+    private readonly string _inputId = $"vs-combobox-{Guid.NewGuid():N}";
+    private readonly List<ComboboxOption<TValue>> _options = [];
+    private List<ComboboxOption<TValue>> _matches = [];
+    private string? _text;
+    private bool _open;
+    private int _active = -1;
+    private int _filterVersion;
+    private int _nextOptionNumber;
+    private CancellationTokenSource? _announcement;
+    private Task<IJSObjectReference>? _module;
+    private bool _disposed;
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    [Parameter]
+    public string? HelperText { get; set; }
+
+    [Parameter]
+    public string? Info { get; set; }
+
+    [Parameter]
+    public bool Required { get; set; }
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    [Parameter]
+    public Func<int, string> MatchCountText { get; set; } = DefaultMatchCountText;
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    public ElementReference? Element { get; protected set; }
+
+    [CascadingParameter]
+    private Form? ParentForm { get; set; }
+
+    internal TimeSpan AnnouncementDelay { get; set; } = TimeSpan.FromMilliseconds(1400);
+
+    FieldIdentifier IFormField.FieldIdentifier => FieldIdentifier;
+
+    string IFormField.Id => _inputId;
+
+    private string LabelId => $"{_inputId}-label";
+
+    private string ListboxId => $"{_inputId}-listbox";
+
+    private string ErrorId => $"{_inputId}-error";
+
+    private string HelperId => $"{_inputId}-helper";
+
+    private string? DescribedBy => HasError
+        ? ErrorId
+        : string.IsNullOrEmpty(HelperText) ? null : HelperId;
+
+    private IEnumerable<string> CurrentErrors => EditContext.GetValidationMessages(FieldIdentifier);
+
+    private bool HasError => CurrentErrors.Any();
+
+    private bool IsListShown => _open && _matches.Count > 0;
+
+    private string? ActiveDescendant => IsListShown && _active >= 0 ? OptionId(_matches[_active]) : null;
+
+    private string? DisplayText => _text ?? CurrentValueAsString;
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+
+        if (string.IsNullOrWhiteSpace(Label))
+        {
+            throw new InvalidOperationException(
+                "Combobox requires a visible Label; label-less comboboxes are not supported.");
+        }
+
+        ParentForm?.Register(this);
+    }
+
+    protected override void OnParametersSet()
+    {
+        base.OnParametersSet();
+
+        if (Disabled)
+        {
+            Close();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || !RendererInfo.IsInteractive || Element is not { } element)
+        {
+            return;
+        }
+
+        _module = JS.InvokeAsync<IJSObjectReference>("import", ModulePath).AsTask();
+        var module = await _module.ConfigureAwait(true);
+        await module.InvokeVoidAsync("attach", element).ConfigureAwait(true);
+    }
+
+    public ValueTask FocusAsync() => Element is { } element ? element.FocusAsync() : ValueTask.CompletedTask;
+
+    internal void Register(ComboboxOption<TValue> option)
+    {
+        if (_options.Exists(candidate => string.Equals(candidate.Label, option.Label, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new InvalidOperationException(
+                $"Combobox '{Label}' already has an option labelled '{option.Label}'; labels must be unique.");
+        }
+
+        option.Number = _nextOptionNumber++;
+        _options.Add(option);
+        StateHasChanged();
+    }
+
+    internal void Unregister(ComboboxOption<TValue> option)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _options.Remove(option);
+
+        if (_matches.Remove(option))
+        {
+            _active = -1;
+        }
+
+        StateHasChanged();
+    }
+
+    private string OptionId(ComboboxOption<TValue> option) => $"{_inputId}-option-{option.Number}";
+
+    private bool IsChosen(ComboboxOption<TValue> option) =>
+        EqualityComparer<TValue>.Default.Equals(option.Value, CurrentValue);
+
+    private void HandleInput(ChangeEventArgs e)
+    {
+        _text = e.Value as string ?? "";
+        _open = true;
+        Filter(_text);
+        _active = -1;
+        ScheduleAnnouncement(MatchCountText(_matches.Count));
+    }
+
+    private void HandleClick()
+    {
+        if (!_open)
+        {
+            Open(activateFirst: false, activateLast: false);
+        }
+    }
+
+    private void HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.CtrlKey || e.MetaKey)
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case "ArrowDown":
+                if (!_open)
+                {
+                    Open(activateFirst: !e.AltKey, activateLast: false);
+                }
+                else if (!e.AltKey && _matches.Count > 0)
+                {
+                    _active = _active >= _matches.Count - 1 ? 0 : _active + 1;
+                }
+
+                break;
+            case "ArrowUp":
+                if (e.AltKey)
+                {
+                    Close();
+                }
+                else if (!_open)
+                {
+                    Open(activateFirst: false, activateLast: true);
+                }
+                else if (_matches.Count > 0)
+                {
+                    _active = _active <= 0 ? _matches.Count - 1 : _active - 1;
+                }
+
+                break;
+            case "Enter":
+                if (IsListShown && _active >= 0)
+                {
+                    Choose(_matches[_active]);
+                }
+                else
+                {
+                    Close();
+                    Commit();
+                }
+
+                break;
+            case "Tab":
+                if (IsListShown && _active >= 0)
+                {
+                    Choose(_matches[_active]);
+                }
+
+                break;
+            case "Escape":
+                _text = null;
+                Close();
+                break;
+        }
+    }
+
+    private void HandleBlur()
+    {
+        Close();
+        Commit();
+    }
+
+    private void Open(bool activateFirst, bool activateLast)
+    {
+        if (Disabled)
+        {
+            return;
+        }
+
+        _open = true;
+        Filter(_text ?? "");
+        _active = _matches.FindIndex(IsChosen);
+
+        if (_active < 0 && _matches.Count > 0)
+        {
+            _active = activateLast ? _matches.Count - 1 : activateFirst ? 0 : -1;
+        }
+    }
+
+    private void Close()
+    {
+        _open = false;
+        _active = -1;
+        _matches = [];
+        CancelAnnouncement();
+    }
+
+    private void Choose(ComboboxOption<TValue> option)
+    {
+        var before = CurrentErrors.FirstOrDefault();
+        _text = null;
+        Close();
+        CurrentValueAsString = option.Label;
+        ParentForm?.ReportChange(this, before);
+    }
+
+    private void Commit()
+    {
+        if (_text is null)
+        {
+            return;
+        }
+
+        var before = CurrentErrors.FirstOrDefault();
+        var text = _text;
+        _text = null;
+        CurrentValueAsString = text;
+        ParentForm?.ReportChange(this, before);
+    }
+
+    private void Filter(string query)
+    {
+        var needle = Normalize(query).Trim();
+        _matches = needle.Length == 0
+            ? [.. _options]
+            : _options.FindAll(option => Matches(option, needle));
+        _filterVersion++;
+    }
+
+    private static bool Matches(ComboboxOption<TValue> option, string needle) =>
+        ContainsText(option.Label, needle) || (option.SearchTerms?.Any(term => ContainsText(term, needle)) ?? false);
+
+    private static bool ContainsText(string text, string needle) =>
+        SearchComparison.IndexOf(Normalize(text), needle, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
+
+    private static string Normalize(string text) => text.Replace('_', ' ').Replace('/', ' ');
+
+    private void ScheduleAnnouncement(string text)
+    {
+        CancelAnnouncement();
+        _announcement = new CancellationTokenSource();
+        _ = AnnounceLaterAsync(text, AnnouncementDelay, _announcement.Token);
+    }
+
+    private async Task AnnounceLaterAsync(string text, TimeSpan delay, CancellationToken cancellation)
+    {
+        try
+        {
+            await Task.Delay(delay, cancellation).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        Announcer.Announce(text);
+    }
+
+    private void CancelAnnouncement()
+    {
+        _announcement?.Cancel();
+        _announcement?.Dispose();
+        _announcement = null;
+    }
+
+    private static string DefaultMatchCountText(int count) => count switch
+    {
+        0 => "Keine Option gefunden",
+        1 => "1 Option gefunden",
+        _ => $"{count} Optionen gefunden",
+    };
+
+    protected override string? FormatValueAsString(TValue? value)
+    {
+        if (value is null)
+        {
+            return "";
+        }
+
+        var option = _options.Find(candidate => EqualityComparer<TValue>.Default.Equals(candidate.Value, value));
+        return option?.Label ?? Convert.ToString(value, CultureInfo.InvariantCulture);
+    }
+
+    protected override bool TryParseValueFromString(string? value, out TValue result, out string validationErrorMessage)
+    {
+        var text = value?.Trim() ?? "";
+
+        if (text.Length == 0 && default(TValue) is null)
+        {
+            result = default!;
+            validationErrorMessage = "";
+            return true;
+        }
+
+        var option = text.Length == 0
+            ? null
+            : _options.Find(candidate => string.Equals(candidate.Label, text, StringComparison.OrdinalIgnoreCase));
+        if (option is not null)
+        {
+            result = option.Value;
+            validationErrorMessage = "";
+            return true;
+        }
+
+        result = default!;
+        validationErrorMessage = $"Bitte wähle bei {Label} eine Option aus der Liste.";
+        return false;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && !_disposed)
+        {
+            _disposed = true;
+            CancelAnnouncement();
+            ParentForm?.Unregister(this);
+        }
+
+        base.Dispose(disposing);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        ((IDisposable)this).Dispose();
+
+        if (_module is not null && Element is { } element)
+        {
+            try
+            {
+                var module = await _module.ConfigureAwait(true);
+                await module.InvokeVoidAsync("detach", element).ConfigureAwait(true);
+                await module.DisposeAsync().ConfigureAwait(true);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+
+        GC.SuppressFinalize(this);
+    }
+}

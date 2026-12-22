@@ -1,0 +1,41 @@
+@namespace VitalSync.DesignSystem.Primitives.Inputs
+@typeparam TValue
+@implements IDisposable
+
+@code {
+    [Parameter, EditorRequired]
+    public TValue Value { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    [Parameter]
+    public IReadOnlyCollection<string>? SearchTerms { get; set; }
+
+    [CascadingParameter]
+    private Combobox<TValue>? Parent { get; set; }
+
+    internal int Number { get; set; }
+
+    private Combobox<TValue> ParentCombobox => Parent
+        ?? throw new InvalidOperationException("ComboboxOption must be placed inside a Combobox.");
+
+    protected override void OnInitialized()
+    {
+        if (string.IsNullOrWhiteSpace(Label))
+        {
+            throw new InvalidOperationException(
+                "ComboboxOption requires a visible Label; label-less options are not supported.");
+        }
+
+        if (Value is null)
+        {
+            throw new InvalidOperationException(
+                "ComboboxOption requires a Value; an empty value is reserved for no choice.");
+        }
+
+        ParentCombobox.Register(this);
+    }
+
+    public void Dispose() => Parent?.Unregister(this);
+}

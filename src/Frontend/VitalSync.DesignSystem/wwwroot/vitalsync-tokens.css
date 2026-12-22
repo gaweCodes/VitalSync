@@ -420,6 +420,23 @@
   --select-icon-color: var(--color-text-primary);
   --select-icon-color-disabled: var(--color-text-disabled);
 
+  --combobox-icon-size: var(--icon-size-sm);
+  --combobox-icon-color: var(--color-text-primary);
+  --combobox-icon-color-disabled: var(--color-text-disabled);
+  --combobox-popup-background: var(--color-background-elevated-2);
+  --combobox-popup-border: var(--border-width-thin) solid var(--color-border-default);
+  --combobox-popup-radius: var(--radius-sm);
+  --combobox-popup-shadow: var(--shadow-2);
+  --combobox-popup-offset: var(--space-1);
+  --combobox-popup-max-height: 18rem;
+  --combobox-popup-z-index: var(--z-index-dropdown);
+  --combobox-option-text-color: var(--color-text-primary);
+  --combobox-option-background-hover: var(--color-background-surface);
+  --combobox-option-background-active: var(--color-surface-neutral-subtle);
+  --combobox-option-indicator-color: var(--color-action-primary);
+  --combobox-option-indicator-width: var(--border-width-thick);
+  --combobox-empty-text-color: var(--color-text-secondary);
+
   --toggletip-icon-size: var(--icon-size-md);
   --toggletip-icon-color: var(--color-text-secondary);
   --toggletip-icon-color-hover: var(--color-text-primary);

@@ -123,7 +123,7 @@ All of this is implemented once, in [`Form`](#form), rather than repeated in eve
 takes either a `Model` or an `EditContext` — exactly one, otherwise it throws — and passes every
 other attribute through to the `<form>`.
 
-**Fields register themselves.** Every `Input`, `Checkbox`, `RadioGroup`, `DateField` and `Select` inside a `Form` finds it through a cascading value and
+**Fields register themselves.** Every `Input`, `Checkbox`, `RadioGroup`, `DateField`, `Select` and `Combobox` inside a `Form` finds it through a cascading value and
 registers on first render. The form therefore knows its fields in rendering order, without the page
 listing them. A field rendered later, behind an `@if`, joins at the end of that order.
 
@@ -401,6 +401,58 @@ has done anything.
 **Tokens and rules.** The field reuses `Input`'s tokens. The caret has its own `--select-icon-*`
 tokens, and its rules measure it against the normal and the error fill.
 
+## Combobox
+
+`Combobox<TValue>` is a text field with a list below it, for one choice out of a list too long to
+scroll through, such as the time zones. It follows the WAI-ARIA combobox pattern with list
+autocomplete: the field is `role="combobox"`, the list a `listbox` labelled by the field's label,
+and the field points at the active option through `aria-activedescendant`, so focus never leaves
+the field. Like [`Select`](#select), it inherits `InputBase<TValue>`, is used with `@bind-Value`
+inside a [`Form`](#form) and registers there. Each `ComboboxOption<TValue>` inside it contributes
+one option with its `Value`, its `Label` and optional `SearchTerms`; an option outside a
+`Combobox`, without a label, without a value or with a label another option already has, ignoring
+case, throws. A list short enough to scroll is a `Select`.
+
+**Typing filters.** An option matches when the text appears in its label or in one of its search
+terms, ignoring case and accents, with "_" and "/" treated as spaces. "zurich" finds
+"Europe/Zurich", "new york" finds "America/New_York", and a search term such as an old name finds
+the option under its current one. While the user types, no option is active, so Enter never
+chooses something the user has not pointed at.
+
+**Keyboard.** Arrow down and arrow up open the list on the chosen option, or on the first or last
+one, and then move through it, wrapping at the ends; Alt with arrow down opens it without an active
+option and Alt with arrow up closes it. Enter and Tab choose the active option. Escape closes the
+list and puts the text of the bound value back. A click on the field opens the whole list. The
+small script `Combobox.razor.js` only keeps the arrow keys from moving the cursor, keeps Enter from
+submitting while an option is active, keeps Escape from also closing a surrounding dialog, and
+scrolls the active option into view.
+
+**The text is the label.** The field shows the label of the bound value, and leaving it with text
+that is exactly the label of an option, ignoring case and surrounding spaces, chooses that option.
+Any other text is reported on leaving as an error naming the label, and the bound value stays as it
+was; an empty field binds `null` for a nullable type. A wrong entry is therefore never stored, and
+the user sees what they typed next to the error.
+
+**The count is announced after a pause.** How many options match is spoken through the
+[live announcer](./feedback-and-overlays.md#live-announcer) 1.4 seconds after the last keystroke, as GOV.UK's
+accessible autocomplete does, so a screen reader is not interrupted on every letter. Choosing,
+closing or leaving drops a pending announcement. `MatchCountText` sets the wording, such as "3
+Zeitzonen gefunden"; with no match, the same text stands visibly in the open popup in place of the
+list.
+
+**State is never colour alone.** The active option has a background and an inset bar in the
+accent colour; the chosen option carries a check mark. In forced colours the active option uses
+the system highlight colours.
+
+**Label, Info, errors and attributes** work as on `Select`: the label is mandatory, `Info` adds a
+[`Toggletip`](#toggletip), `aria-invalid` is always set, and attributes pass through while the
+field keeps its own `id`.
+
+**Tokens and rules.** The field reuses `Input`'s tokens. The caret, the popup, the options, the
+active indicator and the empty note have their own `--combobox-*` tokens; their rules measure the
+caret against the normal and the error fill, the option text against the popup, hover and active
+backgrounds, the indicator against the active background, and the empty note against the popup.
+
 ## Toggletip
 
 A small info button that opens a short explanation on click, Enter or Space — a toggletip, not a
@@ -410,7 +462,7 @@ touch and keyboard all reach it the same way.
 
 **Standalone and on every field.** `Toggletip` takes `Subject` and `Text`, both mandatory; a blank
 one throws. It is phrasing content, so it sits inside a paragraph or beside a heading. `Input`,
-`Select`, `Checkbox`, `RadioGroup`, `DateField` and `Toggle` take the same explanation through `Info` and render
+`Select`, `Combobox`, `Checkbox`, `RadioGroup`, `DateField` and `Toggle` take the same explanation through `Info` and render
 the toggletip beside their label, with the label as its subject. It never sits inside a `<label>`:
 a button there would become part of the field's name and take the label's clicks. It explains the
 field rather than operating it, so it stays usable when the field is disabled.

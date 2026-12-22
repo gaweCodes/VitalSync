@@ -1,0 +1,159 @@
+@page "/design-system/combobox"
+@layout GalleryLayout
+@rendermode InteractiveServer
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Components.Forms
+
+<PageTitle>Suchfeld mit Liste · Design System · VitalSync</PageTitle>
+
+<h1>Suchfeld mit Liste (<code>Combobox</code>)</h1>
+<p>
+    Ein Textfeld mit einer Liste darunter, für eine einzige Wahl aus vielen Optionen, gebunden an
+    einen <code>EditContext</code>. Tippen filtert die Liste nach dem Label und nach weiteren
+    Suchbegriffen, ohne Rücksicht auf Gross- und Kleinschreibung und Akzente. Die Pfeiltasten
+    bewegen sich durch die Liste, Enter wählt, Escape schliesst sie und stellt den Text wieder her.
+    Was nicht zu einer Option passt, wird beim Verlassen als Fehler gemeldet, der gebundene Wert
+    bleibt dabei unverändert. Wie viele Optionen passen, sagt der Screenreader nach einer kurzen
+    Pause an. Die Begründungen stehen in
+    <a href="https://github.com/gaweCodes/VitalSync/blob/main/docs/design-system/forms.md#combobox">docs/design-system/forms.md</a>.
+</p>
+
+<div class="vs-gallery__themes">
+    @foreach (var demo in _themes)
+    {
+        <section data-theme="@demo.Theme" class="vs-gallery__theme-panel">
+            <h2>@demo.Title</h2>
+
+            <h3>Formular</h3>
+            <Form Model="demo.Form" OnValidSubmit="demo.MarkSubmitted">
+                <DataAnnotationsValidator />
+
+                <Combobox @bind-Value="demo.Form.TimeZone"
+                          Label="Zeitzone"
+                          Required="true"
+                          HelperText="Tippe einen Ort, zum Beispiel Zürich oder Kalkutta."
+                          MatchCountText="TimeZoneCount">
+                    @foreach (var zone in Zones)
+                    {
+                        <ComboboxOption Value="zone.Id" Label="@zone.Id" SearchTerms="zone.SearchTerms" />
+                    }
+                </Combobox>
+
+                <Button Variant="ButtonVariant.Primary" Type="submit">Absenden</Button>
+
+                <p role="status" class="vs-gallery__status">@(demo.Submitted ? $"Gesendet: {demo.Form.TimeZone}." : null)</p>
+            </Form>
+
+            <h3>Zustände</h3>
+            <Form EditContext="demo.States">
+                <Combobox @bind-Value="demo.StatesModel.Unchosen" Label="Nichts gewählt">
+                    <ComboboxOption Value="@("a")" Label="Erste Option" />
+                    <ComboboxOption Value="@("b")" Label="Zweite Option" />
+                </Combobox>
+
+                <Combobox @bind-Value="demo.StatesModel.Chosen" Label="Gewählt">
+                    <ComboboxOption Value="@("a")" Label="Erste Option" />
+                    <ComboboxOption Value="@("b")" Label="Zweite Option" />
+                </Combobox>
+
+                <Combobox @bind-Value="demo.StatesModel.Invalid" Label="Mit Fehler" Required="true">
+                    <ComboboxOption Value="@("a")" Label="Erste Option" />
+                    <ComboboxOption Value="@("b")" Label="Zweite Option" />
+                </Combobox>
+
+                <Combobox @bind-Value="demo.StatesModel.Disabled" Label="Deaktiviert" Disabled="true" HelperText="Kann nicht geändert werden.">
+                    <ComboboxOption Value="@("a")" Label="Erste Option" />
+                    <ComboboxOption Value="@("b")" Label="Zweite Option" />
+                </Combobox>
+            </Form>
+        </section>
+    }
+</div>
+
+<h2>Verwendung</h2>
+<pre><code>&lt;Form Model="model" OnValidSubmit="Save"&gt;
+    &lt;DataAnnotationsValidator /&gt;
+
+    &lt;Combobox @@bind-Value="model.TimeZone" Label="Zeitzone" Required="true"&gt;
+        @@foreach (var zone in zones)
+        {
+            &lt;ComboboxOption Value="zone.Id" Label="@@zone.Id" SearchTerms="zone.Aliases" /&gt;
+        }
+    &lt;/Combobox&gt;
+&lt;/Form&gt;
+</code></pre>
+
+@code {
+    private static readonly DemoZone[] Zones =
+    [
+        new("Africa/Cairo", ["Egypt", "Kairo"]),
+        new("America/Argentina/Buenos_Aires", ["America/Buenos_Aires"]),
+        new("America/New_York", ["US/Eastern"]),
+        new("America/Sao_Paulo", ["Brazil/East", "São Paulo"]),
+        new("Asia/Ho_Chi_Minh", ["Asia/Saigon"]),
+        new("Asia/Kolkata", ["Asia/Calcutta", "Kalkutta"]),
+        new("Asia/Tokyo", ["Japan"]),
+        new("Atlantic/Reykjavik", ["Iceland"]),
+        new("Australia/Sydney", ["Australia/NSW"]),
+        new("Europe/Berlin", []),
+        new("Europe/Kyiv", ["Europe/Kiev", "Kiew"]),
+        new("Europe/London", ["GB"]),
+        new("Europe/Vienna", ["Wien"]),
+        new("Europe/Zurich", ["Zürich"]),
+        new("Pacific/Auckland", ["NZ"]),
+    ];
+
+    private readonly ThemeDemo[] _themes = [new("light", "Hell"), new("dark", "Dunkel")];
+
+    private static string TimeZoneCount(int count) => count switch
+    {
+        0 => "Keine Zeitzone gefunden",
+        1 => "1 Zeitzone gefunden",
+        _ => $"{count} Zeitzonen gefunden",
+    };
+
+    private sealed record DemoZone(string Id, IReadOnlyCollection<string> SearchTerms);
+
+    private sealed class ThemeDemo
+    {
+        public ThemeDemo(string theme, string title)
+        {
+            Theme = theme;
+            Title = title;
+            States = new EditContext(StatesModel);
+            var messages = new ValidationMessageStore(States);
+            messages.Add(States.Field(nameof(StatesDemoModel.Invalid)), "Bitte wähle eine Option.");
+        }
+
+        public string Theme { get; }
+
+        public string Title { get; }
+
+        public DemoModel Form { get; } = new();
+
+        public StatesDemoModel StatesModel { get; } = new();
+
+        public EditContext States { get; }
+
+        public bool Submitted { get; private set; }
+
+        public void MarkSubmitted() => Submitted = true;
+    }
+
+    private sealed class DemoModel
+    {
+        [Required(ErrorMessage = "Bitte wähle eine Zeitzone.")]
+        public string? TimeZone { get; set; }
+    }
+
+    private sealed class StatesDemoModel
+    {
+        public string? Unchosen { get; set; }
+
+        public string? Chosen { get; set; } = "a";
+
+        public string? Invalid { get; set; }
+
+        public string? Disabled { get; set; } = "b";
+    }
+}
