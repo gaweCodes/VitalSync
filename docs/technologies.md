@@ -216,6 +216,17 @@ brings a different OpenBao. An update is made by hand: read the release notes fo
 and seal, take a backup that includes an OpenBao snapshot, then move the tag up and deploy. It is
 never moved down, because an older version need not read storage that a newer one has written.
 
+## NodaTime
+
+**NodaTime supplies the time zones of People.** It is Apache-licensed and brings its own copy of the
+IANA time zone database, so the zones it knows do not depend on the operating system. People takes
+three things from it: the canonical zones from the database's country table, the former names of
+each zone, and the local calendar day of an instant in a zone. Taking all three from one copy keeps
+them consistent: .NET's own `TimeZoneInfo` asks the operating system, and Windows does not know some
+zones that the database already lists.
+
+A new release of the database arrives as a NodaTime update through Dependabot.
+
 ## SkiaSharp
 
 **SkiaSharp processes uploaded profile pictures.** It is MIT-licensed and wraps Skia, the native

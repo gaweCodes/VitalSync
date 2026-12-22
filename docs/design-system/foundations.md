@@ -58,12 +58,13 @@ currently delivers — "System (Hell)" — so the option never hides which theme
 reader hears it as part of the option's name.
 
 **The profile page is interactive; the theme itself stays in the browser.** The page renders over
-the server and binds the radio group like any other form field, so the choice passes through the
-server and can later be stored with the user instead of the device. Writing the choice and setting
-`data-theme` is one call into a small JavaScript module. Until the circuit connects, the page cannot
-know the stored choice, so it renders with nothing selected and the plain label "System", and then
-reads both the choice and the current system theme. While the page is open, it follows a change of
-the system preference and a choice made in another tab. On every other page, the module started by
+the server and binds the radio group like any other form field, but the choice is stored on the
+device, not with the person: a theme belongs to the screen it is seen on. Writing the choice and
+setting `data-theme` is one call into a small JavaScript module. Until the circuit connects, the
+page cannot know the stored choice, so it renders with nothing selected and the plain label
+"System", and then reads both the choice and the current system theme. While the page is open, it
+follows a change of the system preference and a choice made in another tab. On every other page,
+the module started by
 the web app's JavaScript initializer does the same, and it restores `data-theme` after an enhanced
 navigation, which replaces the attributes of `<html>` with the server's.
 

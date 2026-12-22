@@ -8,10 +8,7 @@ public sealed record TimeZoneMustBeKnown(string? TimeZone) : IDomainValidationRu
 
     public string? Target => nameof(TimeZone);
 
-    public string Message => "A time zone must be a known IANA time zone, such as Europe/Zurich.";
+    public string Message => "A time zone must be a canonical IANA time zone, such as Europe/Zurich.";
 
-    public bool IsInvalid() =>
-        string.IsNullOrWhiteSpace(TimeZone)
-        || !TimeZoneInfo.TryFindSystemTimeZoneById(TimeZone, out var zone)
-        || !zone.HasIanaId;
+    public bool IsInvalid() => !CanonicalTimeZones.Contains(TimeZone);
 }

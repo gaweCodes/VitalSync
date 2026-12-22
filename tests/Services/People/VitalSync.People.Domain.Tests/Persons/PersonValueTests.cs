@@ -57,6 +57,58 @@ public sealed class PersonValueTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("Europe/Atlantis")]
+    [InlineData("UTC")]
+    [InlineData("Etc/GMT+1")]
+    [InlineData("US/Eastern")]
+    [InlineData("Asia/Calcutta")]
+    [InlineData("europe/zurich")]
     public void An_unknown_time_zone_is_rejected(string? value) =>
         Assert.Equal("person.time-zone.unknown", Violations.CodeOf(() => TimeZoneId.From(value)));
+
+    [Theory]
+    [InlineData("Europe/Oslo")]
+    [InlineData("Europe/Amsterdam")]
+    [InlineData("Asia/Kolkata")]
+    [InlineData("Europe/Kyiv")]
+    public void A_canonical_time_zone_is_kept_as_given(string value) =>
+        Assert.Equal(value, TimeZoneId.From(value).Value);
+
+    [Fact]
+    public void The_canonical_time_zones_are_sorted_by_id()
+    {
+        var ids = CanonicalTimeZones.All.Select(zone => zone.Id).ToList();
+
+        Assert.Equal(ids.Order(StringComparer.Ordinal), ids);
+        Assert.Contains("Europe/Zurich", ids);
+    }
+
+    [Fact]
+    public void A_canonical_time_zone_carries_its_former_names()
+    {
+        Assert.Contains("Asia/Calcutta", CanonicalTimeZones.All.Single(zone => zone.Id == "Asia/Kolkata").Aliases);
+        Assert.Contains("Europe/Kiev", CanonicalTimeZones.All.Single(zone => zone.Id == "Europe/Kyiv").Aliases);
+        Assert.DoesNotContain(
+            CanonicalTimeZones.All.SelectMany(zone => zone.Aliases),
+            alias => CanonicalTimeZones.Contains(alias));
+    }
+
+    [Fact]
+    public void Every_canonical_time_zone_has_a_today()
+    {
+        var now = new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero);
+
+        Assert.All(CanonicalTimeZones.All, zone => TimeZoneCalendar.Today(zone.Id, now));
+    }
+
+    [Theory]
+    [InlineData("Pacific/Kiritimati", 2026, 3, 16)]
+    [InlineData("Europe/Zurich", 2026, 3, 16)]
+    [InlineData("America/New_York", 2026, 3, 15)]
+    [InlineData("Asia/Calcutta", 2026, 3, 16)]
+    public void Today_depends_on_the_time_zone(string timeZone, int year, int month, int day)
+    {
+        var now = new DateTimeOffset(2026, 3, 15, 23, 0, 0, TimeSpan.Zero);
+
+        Assert.Equal(new DateOnly(year, month, day), TimeZoneCalendar.Today(timeZone, now));
+    }
 }

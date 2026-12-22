@@ -42,9 +42,9 @@ allergies, intolerances and dietary forms to [Nutrition](./nutrition.md).
   leave a shared household.
 - Grant and revoke explicit permission for other people — inside or outside the household — to view
   personal data in downstream contexts.
-- Maintain user-level application defaults that do not belong to any single business domain (such as
-  the time zone, the first day of the week and the preferred colour theme), while allowing
-  individual devices to override them locally where that makes sense.
+- Maintain user-level application defaults that do not belong to any single business domain — the
+  time zone and the first day of the week. Settings that belong to a device rather than to the
+  person, such as the colour theme, stay on the device.
 - Remove a person, erasing their personal data in every context.
 
 ## Core concepts
@@ -236,13 +236,22 @@ professionals) through one consistent mechanism.
 ### Preferences
 
 User-level default settings that apply across the application rather than inside a single business
-domain. Device-specific overrides remain local to the device rather than being managed server-side.
+domain. Settings that belong to a device, such as the
+[colour theme](../design-system/foundations.md), stay on the device and are not part of the person.
 The preferences are part of the person rather than an aggregate of their own: they are created and
 removed with the person and stored alongside it.
 
 - **Time zone** — the zone in which the person's local calendar day is determined.
 - **First day of the week** — where a week begins for weekly goals and overviews.
-- **Colour theme** — the preferred appearance of the application.
+
+**A time zone is one of the canonical zones.** These are the zones of the time zone database's
+country table, one or more per country, about 400 in all, such as `Europe/Zurich` or
+`America/New_York`. Former names such as `Asia/Calcutta`, legacy names such as `US/Eastern` and
+zones without a place such as `UTC` are not accepted, and a zone is kept exactly as given. Each
+canonical zone carries its former names, so a device that still reports an old name finds the zone
+it means. The list of zones and the calculation of the local day come from the same copy of the
+database, the one NodaTime brings, so they never disagree, whatever operating system the service
+runs on.
 
 The time zone and the first day of the week are owned here so that [Nutrition](./nutrition.md),
 [Fitness](./fitness.md) and [Health Analytics](./health-analytics.md) share one definition of
@@ -373,8 +382,8 @@ are encrypted with the person's key on their way through the broker, as describe
   as nutrition, fitness or body metrics)?
 - Which additional body measurements, if any, should join weight, height and daily activity level
   later?
-- Which further cross-domain preferences belong here beyond the time zone, the first day of the
-  week and the colour theme?
+- Which further cross-domain preferences belong here beyond the time zone and the first day of the
+  week?
 - How does exporting a person's data on request work across all contexts, as health data requires
   under data-protection law?
 - Should a dedicated data-protection capability later hold the record of exports, and the record of

@@ -1,6 +1,7 @@
 using NSubstitute;
 using VitalSync.People.Application.Persons.Queries.GetPreferences;
 using VitalSync.People.Application.Persons.Queries.GetProfile;
+using VitalSync.People.Application.Persons.Queries.GetTimeZones;
 using VitalSync.People.Domain.Persons;
 
 namespace VitalSync.People.Application.Tests.Persons.Queries;
@@ -57,5 +58,16 @@ public sealed class PersonQueryHandlerTests
             TestContext.Current.CancellationToken);
 
         Assert.Equal("person.not_found", Assert.Single(result.Failures).Code);
+    }
+
+    [Fact]
+    public async Task The_time_zones_are_the_canonical_ones_with_their_former_names()
+    {
+        var result = await new GetTimeZonesHandler().HandleAsync(
+            new GetTimeZonesQuery(),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(CanonicalTimeZones.All.Select(zone => zone.Id), result.Value.Select(zone => zone.Id));
+        Assert.Contains("Asia/Calcutta", result.Value.Single(zone => zone.Id == "Asia/Kolkata").Aliases);
     }
 }

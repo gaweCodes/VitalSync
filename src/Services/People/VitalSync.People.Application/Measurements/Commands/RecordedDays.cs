@@ -10,8 +10,7 @@ public sealed class RecordedDays(IPersonTimeZones timeZones, TimeProvider timePr
         var timeZone = await timeZones.FindAsync(personId, cancellationToken).ConfigureAwait(false)
             ?? TimeZoneId.Default.Value;
         var now = timeProvider.GetUtcNow();
-        var today = DateOnly.FromDateTime(
-            TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(timeZone)).DateTime);
+        var today = TimeZoneCalendar.Today(timeZone, now);
 
         return RecordedDay.From(day ?? today, now, today);
     }

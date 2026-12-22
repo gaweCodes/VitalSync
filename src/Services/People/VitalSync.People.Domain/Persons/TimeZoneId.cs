@@ -13,6 +13,6 @@ public sealed record TimeZoneId
     public static TimeZoneId From(string? value)
     {
         RuleChecker.CheckValidationRule(new TimeZoneMustBeKnown(value));
-        return new TimeZoneId(TimeZoneInfo.FindSystemTimeZoneById(value!).Id);
+        return new TimeZoneId(value!);
     }
 }

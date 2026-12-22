@@ -3,6 +3,7 @@
   <ItemGroup>
     <PackageReference Include="GaWeCodes.Thessera.Analyzers" PrivateAssets="all" />
     <PackageReference Include="GaWeCodes.Thessera.Domain" />
+    <PackageReference Include="NodaTime" />
   </ItemGroup>
 
 </Project>

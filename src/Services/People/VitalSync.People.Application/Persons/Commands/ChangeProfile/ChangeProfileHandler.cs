@@ -17,16 +17,10 @@ public sealed class ChangeProfileHandler(IRepository<Person, PersonId> repositor
 
         var displayName = DisplayName.From(command.DisplayName);
         var dateOfBirth = command.DateOfBirth is { } value
-            ? DateOfBirth.From(value, Today(person.TimeZone))
+            ? DateOfBirth.From(value, TimeZoneCalendar.Today(person.TimeZone, timeProvider.GetUtcNow()))
             : null;
         person.ChangeProfile(displayName, dateOfBirth, command.BiologicalSex);
 
         return Result.Success();
-    }
-
-    private DateOnly Today(string timeZone)
-    {
-        var now = TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(timeZone));
-        return DateOnly.FromDateTime(now.DateTime);
     }
 }
