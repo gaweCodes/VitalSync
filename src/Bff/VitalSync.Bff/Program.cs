@@ -1,4 +1,5 @@
 using VitalSync.Bff;
+using VitalSync.Bff.Measurements;
 using VitalSync.Bff.Preferences;
 using VitalSync.Bff.Profile;
 using VitalSync.ServiceDefaults;
@@ -13,4 +14,5 @@ app.UseBackendForFrontend();
 app.MapDefaultEndpoints();
 app.MapProfileEndpoints();
 app.MapPreferencesEndpoints();
+app.MapMeasurementsEndpoints();
 await app.RunAsync().ConfigureAwait(false);

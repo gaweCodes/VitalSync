@@ -37,6 +37,7 @@ internal static class BackendForFrontend
         services.AddCodeFirstGrpcClient<IIdentityService>(static (provider, options) => options.Address = PeopleService(provider));
         services.AddCodeFirstGrpcClient<IProfileService>(static (provider, options) => options.Address = PeopleService(provider));
         services.AddCodeFirstGrpcClient<IPreferencesService>(static (provider, options) => options.Address = PeopleService(provider));
+        services.AddCodeFirstGrpcClient<IMeasurementsService>(static (provider, options) => options.Address = PeopleService(provider));
 
         return services;
     }

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
+using VitalSync.Bff.Measurements;
 using VitalSync.Bff.Preferences;
 using VitalSync.Bff.Profile;
 using VitalSync.People.Grpc.Contracts;
@@ -17,13 +18,15 @@ internal sealed class BffHost : IAsyncDisposable
         WebApplication app,
         IIdentityService identityService,
         IProfileService profileService,
-        IPreferencesService preferencesService)
+        IPreferencesService preferencesService,
+        IMeasurementsService measurementsService)
     {
         _app = app;
         Client = app.GetTestClient();
         IdentityService = identityService;
         ProfileService = profileService;
         PreferencesService = preferencesService;
+        MeasurementsService = measurementsService;
     }
 
     public HttpClient Client { get; }
@@ -34,6 +37,8 @@ internal sealed class BffHost : IAsyncDisposable
 
     public IPreferencesService PreferencesService { get; }
 
+    public IMeasurementsService MeasurementsService { get; }
+
     public static async Task<BffHost> StartAsync()
     {
         var builder = WebApplication.CreateBuilder();
@@ -42,10 +47,12 @@ internal sealed class BffHost : IAsyncDisposable
         var identityService = Substitute.For<IIdentityService>();
         var profileService = Substitute.For<IProfileService>();
         var preferencesService = Substitute.For<IPreferencesService>();
+        var measurementsService = Substitute.For<IMeasurementsService>();
         builder.Services.AddBackendForFrontend();
         builder.Services.AddSingleton(identityService);
         builder.Services.AddSingleton(profileService);
         builder.Services.AddSingleton(preferencesService);
+        builder.Services.AddSingleton(measurementsService);
         builder.Services.AddHealthChecks();
 
         var app = builder.Build();
@@ -53,9 +60,10 @@ internal sealed class BffHost : IAsyncDisposable
         app.MapHealthChecks("/health");
         app.MapProfileEndpoints();
         app.MapPreferencesEndpoints();
+        app.MapMeasurementsEndpoints();
         await app.StartAsync(TestContext.Current.CancellationToken);
 
-        return new BffHost(app, identityService, profileService, preferencesService);
+        return new BffHost(app, identityService, profileService, preferencesService, measurementsService);
     }
 
     public async ValueTask DisposeAsync()
