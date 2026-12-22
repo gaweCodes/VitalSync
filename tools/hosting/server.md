@@ -556,23 +556,8 @@ cd ~/actions-runner
    - **Work folder** — keep `_work`. The runner checks the repository out into
      `~/actions-runner/_work/VitalSync/VitalSync`, and the deployment depends on that path.
 
-4. Install and start it as a service under the owner's account, which is in the `docker` group:
-
-```bash
-sudo ./svc.sh install "$USER"
-```
-
-```bash
-sudo ./svc.sh start
-```
-
-```bash
-sudo ./svc.sh status
-```
-
-5. Check that the runner appears as **Idle** under **Actions → Runners**.
-6. Check that the runner's environment holds what the build and tests need, since the service
-   keeps the `PATH` and the variables from when it was installed:
+4. Check that the runner's environment holds what the build and tests need, since the runner keeps
+   the `PATH` and the variables of the session in which it was configured:
 
 ```bash
 cat ~/actions-runner/.path
@@ -596,21 +581,15 @@ echo "$PATH" > ~/actions-runner/.path
 echo "DOTNET_ROOT=$HOME/.dotnet" >> ~/actions-runner/.env
 ```
 
-   After any change, restart the service:
-
-```bash
-cd ~/actions-runner && sudo ./svc.sh stop && sudo ./svc.sh start
-```
-
-7. Create the job-started hook. The runner runs it before every job and starts the job only if it
-   exits with 0. It admits a push to `main` and a run started by hand on `main`, and refuses a run
-   on any other branch, however it was started. Failing alone would not be enough: the runner would
-   still run every step marked `if: always()` from the workflow of that branch. So on a refusal the
-   hook also ends the process that runs the job, `Runner.Worker`, at once, and no step runs at all.
-   The refusal goes to the server's journal, because GitHub shows no log for a job ended that way.
-   The hook lives outside the runner's folder and the repository, so no branch can change it; a
-   condition in a workflow could not do the same, since a branch can change the workflow it lives
-   in.
+5. Create the job-started hook, before the service starts. The runner runs it before every job and
+   starts the job only if it exits with 0. It admits a push to `main` and a run started by hand on
+   `main`, and refuses a run on any other branch, however it was started. Failing alone would not be
+   enough: the runner would still run every step marked `if: always()` from the workflow of that
+   branch. So on a refusal the hook also ends the process that runs the job, `Runner.Worker`, at
+   once, and no step runs at all. The refusal goes to the server's journal, because GitHub shows no
+   log for a job ended that way. The hook lives outside the runner's folder and the repository, so
+   no branch can change it; a condition in a workflow could not do the same, since a branch can
+   change the workflow it lives in.
 
 ```bash
 mkdir -p ~/runner-hooks
@@ -650,16 +629,41 @@ GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REF=refs/heads/feature bash ~/runner-
 journalctl -t vitalsync-job-started -n 1 --no-pager
 ```
 
-   Register it with the runner and restart the service:
+   Register it with the runner. Without this line the runner starts and works without any warning,
+   but takes jobs from every branch:
 
 ```bash
 grep -q '^ACTIONS_RUNNER_HOOK_JOB_STARTED=' ~/actions-runner/.env || echo "ACTIONS_RUNNER_HOOK_JOB_STARTED=$HOME/runner-hooks/vitalsync-job-started.sh" >> ~/actions-runner/.env
 ```
 
+   Check that it prints exactly one line, with the path of the hook:
+
+```bash
+grep '^ACTIONS_RUNNER_HOOK_JOB_STARTED=' ~/actions-runner/.env
+```
+
+6. Only now install and start the runner as a service under the owner's account, which is in the
+   `docker` group, so that it never takes a job without the hook:
+
+```bash
+sudo ./svc.sh install "$USER"
+```
+
+```bash
+sudo ./svc.sh start
+```
+
+```bash
+sudo ./svc.sh status
+```
+
+   The service reads `.path` and `.env` when it starts. After a later change to either, restart it:
+
 ```bash
 cd ~/actions-runner && sudo ./svc.sh stop && sudo ./svc.sh start
 ```
 
+7. Check that the runner appears as **Idle** under **Actions → Runners**.
 8. On the management computer, start `deploy` by hand on a branch other than `main`. Both of its
    jobs on the server, `ci` and `changes`, fail within seconds, still at **Set up job**, and no
    step runs. `journalctl -t vitalsync-job-started` on the server shows the refusal. Delete the
@@ -668,3 +672,7 @@ cd ~/actions-runner && sudo ./svc.sh stop && sudo ./svc.sh start
 ```powershell
 gh workflow run deploy.yml --ref <branch>
 ```
+
+After the server is rebuilt or the runner is set up again, registering it with GitHub does not bring
+the hook back: its line is in the runner's `.env`, which a new runner does not have. Go through the
+steps from 2 on again, in this order, even if `~/runner-hooks` was restored from a backup.
