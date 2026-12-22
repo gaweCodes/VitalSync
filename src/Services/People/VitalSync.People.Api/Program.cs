@@ -48,6 +48,7 @@ app.UseExceptionHandler();
 app.MapGrpcService<IdentityGrpcService>();
 app.MapGrpcService<ProfileGrpcService>();
 app.MapGrpcService<PreferencesGrpcService>();
+app.MapGrpcService<MeasurementsGrpcService>();
 
 app.MapDefaultEndpoints();
 await app.RunAsync().ConfigureAwait(false);
