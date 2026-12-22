@@ -9,8 +9,9 @@ the person with its preferences, the measurement history, the profile picture an
 identity, with the commands, queries and policies acting on them, their persistence, their read
 models and the integration events they publish. The API, the BFF and the profile page cover the
 personal details so far: the display name, the date of birth and the biological sex can be read and
-changed. Measurements, the profile picture and the preferences are not reachable from outside the
-service yet. Households and data sharing follow later.
+changed. The API also serves the preferences, which the BFF and the profile page do not use yet.
+Measurements and the profile picture are not reachable from outside the service yet. Households
+and data sharing follow later.
 
 ## Purpose
 

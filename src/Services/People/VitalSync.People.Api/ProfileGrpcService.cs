@@ -17,7 +17,7 @@ internal sealed class ProfileGrpcService(ISender sender) : IProfileService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var query = new GetProfileQuery(ParsePersonId(request.PersonId));
+        var query = new GetProfileQuery(PersonIdArgument.Parse(request.PersonId));
         var result = await sender.SendAsync(query, context.CancellationToken).ConfigureAwait(false);
 
         if (!result.IsSuccess)
@@ -39,7 +39,7 @@ internal sealed class ProfileGrpcService(ISender sender) : IProfileService
         ArgumentNullException.ThrowIfNull(request);
 
         var command = new ChangeProfileCommand(
-            ParsePersonId(request.PersonId),
+            PersonIdArgument.Parse(request.PersonId),
             request.DisplayName,
             request.DateOfBirth,
             ToDomain(request.BiologicalSex));
@@ -47,11 +47,6 @@ internal sealed class ProfileGrpcService(ISender sender) : IProfileService
 
         return result.IsSuccess ? new ChangeProfileReply() : throw ToRpcException(result);
     }
-
-    private static PersonId ParsePersonId(string value) =>
-        Guid.TryParse(value, out var id)
-            ? new PersonId(id)
-            : throw new RpcException(new Status(StatusCode.InvalidArgument, $"'{value}' is not a valid person id."));
 
     private static ContractBiologicalSex ToContract(DomainBiologicalSex? biologicalSex) => biologicalSex switch
     {

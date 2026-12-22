@@ -36,6 +36,7 @@ internal sealed class PeopleApiHost : IAsyncDisposable
         var app = builder.Build();
         app.MapGrpcService<IdentityGrpcService>();
         app.MapGrpcService<ProfileGrpcService>();
+        app.MapGrpcService<PreferencesGrpcService>();
         await app.StartAsync(TestContext.Current.CancellationToken);
 
         var server = app.GetTestServer();
