@@ -1,7 +1,6 @@
 using Grpc.Core;
-using VitalSync.Bff.Identity;
 
-namespace VitalSync.Bff.Profile;
+namespace VitalSync.Bff.Identity;
 
 internal sealed class ForgetRemovedPerson(RememberedPersonIds rememberedPersonIds) : IEndpointFilter
 {

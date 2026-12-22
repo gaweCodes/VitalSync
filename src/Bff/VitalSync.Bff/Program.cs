@@ -1,4 +1,5 @@
 using VitalSync.Bff;
+using VitalSync.Bff.Preferences;
 using VitalSync.Bff.Profile;
 using VitalSync.ServiceDefaults;
 
@@ -11,4 +12,5 @@ var app = builder.Build();
 app.UseBackendForFrontend();
 app.MapDefaultEndpoints();
 app.MapProfileEndpoints();
+app.MapPreferencesEndpoints();
 await app.RunAsync().ConfigureAwait(false);

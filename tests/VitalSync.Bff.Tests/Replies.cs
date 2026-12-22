@@ -49,6 +49,30 @@ internal static class Replies
     public static Func<CallInfo, ChangeProfileReply> Changed() =>
         _ => new ChangeProfileReply();
 
+    public static void PreferencesAnswers(
+        this IPreferencesService preferencesService,
+        Func<CallInfo, PreferencesReply> first,
+        params Func<CallInfo, PreferencesReply>[] then) =>
+        preferencesService
+            .GetAsync(Arg.Any<GetPreferencesRequest>(), Arg.Any<CallContext>())
+            .Returns(first, then);
+
+    public static void SetAnswers(this IPreferencesService preferencesService, Func<CallInfo, SetPreferencesReply> answer) =>
+        preferencesService
+            .SetAsync(Arg.Any<SetPreferencesRequest>(), Arg.Any<CallContext>())
+            .Returns(answer);
+
+    public static void TimeZonesAnswers(this IPreferencesService preferencesService, Func<CallInfo, TimeZonesReply> answer) =>
+        preferencesService
+            .GetTimeZonesAsync(Arg.Any<GetTimeZonesRequest>(), Arg.Any<CallContext>())
+            .Returns(answer);
+
+    public static Func<CallInfo, PreferencesReply> Preferences(FirstDayOfWeek firstDayOfWeek = FirstDayOfWeek.Monday) =>
+        _ => new PreferencesReply { TimeZone = "Europe/Zurich", FirstDayOfWeek = firstDayOfWeek };
+
+    public static Func<CallInfo, SetPreferencesReply> PreferencesSet() =>
+        _ => new SetPreferencesReply();
+
     public static Func<CallInfo, T> Failed<T>(StatusCode statusCode) =>
         Failed<T>(new RpcException(new Status(statusCode, "The call failed.")));
 
