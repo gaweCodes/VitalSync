@@ -205,7 +205,8 @@ from Phosphor's Fill set and a name to the enum — never by drawing a lookalike
 
 **Two exceptions: the bare check mark and the bare X.** Phosphor's Fill weight has no free-standing
 check — its filled "check" is a square with the tick knocked out of it, which inside a checkbox would
-draw a box within a box. The check mark in `Checkbox`, and on a switched-on `Toggle`, therefore
+draw a box within a box. The check mark in `Checkbox`, on a switched-on `Toggle` and on a pressed
+`ToggleButton` therefore
 comes from Phosphor's **Bold** weight, the closest in stroke mass to Fill. The X that closes a
 message or a dialog has the same problem: Fill's X sits in a square, and the X in a circle is already taken by
 the error mark, so a close button drawn with it would read as an error. It too comes from Bold.

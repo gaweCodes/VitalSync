@@ -1,0 +1,19 @@
+.vs-toggle-button-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--toggle-button-group-gap);
+}
+
+.vs-toggle-button-group__label {
+    font-family: var(--font-family-ui);
+    font-size: var(--font-size-200);
+    font-weight: var(--toggle-button-group-label-font-weight);
+    line-height: var(--line-height-tight);
+    color: var(--toggle-button-group-label-text-color);
+}
+
+.vs-toggle-button-group__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--toggle-button-group-gap);
+}

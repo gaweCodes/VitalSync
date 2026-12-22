@@ -2294,6 +2294,142 @@
       "requirement": "text-normal"
     },
     {
+      "id": "toggle-button-group-label-on-background",
+      "criterion": "1.4.3",
+      "description": "Label of a toggle button group on the page background",
+      "foreground": "--toggle-button-group-label-text-color",
+      "background": "--color-background-primary",
+      "requirement": "text-normal"
+    },
+    {
+      "id": "toggle-button-group-label-on-card",
+      "criterion": "1.4.3",
+      "description": "Label of a toggle button group inside a card",
+      "foreground": "--toggle-button-group-label-text-color",
+      "background": "--card-background",
+      "requirement": "text-normal"
+    },
+    {
+      "id": "toggle-button-text-on-background",
+      "criterion": "1.4.3",
+      "description": "Label of a toggle button that is not pressed, on the page background",
+      "foreground": "--toggle-button-text-color",
+      "background": "--color-background-primary",
+      "requirement": "text-normal"
+    },
+    {
+      "id": "toggle-button-text-on-card",
+      "criterion": "1.4.3",
+      "description": "Label of a toggle button that is not pressed, inside a card",
+      "foreground": "--toggle-button-text-color",
+      "background": "--card-background",
+      "requirement": "text-normal"
+    },
+    {
+      "id": "toggle-button-text-on-hover-fill",
+      "criterion": "1.4.3",
+      "description": "Label of a toggle button that is not pressed, on the fill it gains on hover",
+      "foreground": "--toggle-button-text-color",
+      "background": "--toggle-button-background-hover",
+      "requirement": "text-normal"
+    },
+    {
+      "id": "toggle-button-border-on-background",
+      "criterion": "1.4.11",
+      "description": "Border of a toggle button that is not pressed, against the page background",
+      "foreground": "--toggle-button-border-color",
+      "background": "--color-background-primary",
+      "requirement": "non-text"
+    },
+    {
+      "id": "toggle-button-border-on-card",
+      "criterion": "1.4.11",
+      "description": "Border of a toggle button that is not pressed, against the card behind it",
+      "foreground": "--toggle-button-border-color",
+      "background": "--card-background",
+      "requirement": "non-text"
+    },
+    {
+      "id": "toggle-button-border-hover-on-background",
+      "criterion": "1.4.11",
+      "description": "Border of a hovered toggle button that is not pressed, against the page background",
+      "foreground": "--toggle-button-border-color-hover",
+      "background": "--color-background-primary",
+      "requirement": "non-text"
+    },
+    {
+      "id": "toggle-button-border-hover-on-card",
+      "criterion": "1.4.11",
+      "description": "Border of a hovered toggle button that is not pressed, against the card behind it",
+      "foreground": "--toggle-button-border-color-hover",
+      "background": "--card-background",
+      "requirement": "non-text"
+    },
+    {
+      "id": "toggle-button-pressed-fill-on-background",
+      "criterion": "1.4.11",
+      "description": "Fill of a pressed toggle button on the page background",
+      "foreground": "--toggle-button-pressed-background",
+      "background": "--color-background-primary",
+      "requirement": "non-text"
+    },
+    {
+      "id": "toggle-button-pressed-fill-on-card",
+      "criterion": "1.4.11",
+      "description": "Fill of a pressed toggle button inside a card",
+      "foreground": "--toggle-button-pressed-background",
+      "background": "--card-background",
+      "requirement": "non-text"
+    },
+    {
+      "id": "toggle-button-pressed-fill-hover-on-background",
+      "criterion": "1.4.11",
+      "description": "Fill of a hovered pressed toggle button on the page background",
+      "foreground": "--toggle-button-pressed-background-hover",
+      "background": "--color-background-primary",
+      "requirement": "non-text"
+    },
+    {
+      "id": "toggle-button-pressed-fill-hover-on-card",
+      "criterion": "1.4.11",
+      "description": "Fill of a hovered pressed toggle button inside a card",
+      "foreground": "--toggle-button-pressed-background-hover",
+      "background": "--card-background",
+      "requirement": "non-text"
+    },
+    {
+      "id": "toggle-button-pressed-text-on-fill",
+      "criterion": "1.4.3",
+      "description": "Label and check mark of a pressed toggle button on its fill",
+      "foreground": "--toggle-button-pressed-text-color",
+      "background": "--toggle-button-pressed-background",
+      "requirement": "text-normal"
+    },
+    {
+      "id": "toggle-button-pressed-text-on-hover-fill",
+      "criterion": "1.4.3",
+      "description": "Label and check mark of a hovered pressed toggle button on its fill",
+      "foreground": "--toggle-button-pressed-text-color",
+      "background": "--toggle-button-pressed-background-hover",
+      "requirement": "text-normal"
+    },
+    {
+      "id": "focus-ring-offset-on-toggle-button-border",
+      "criterion": "1.4.11",
+      "description": "Focus separator against the border of a toggle button that is not pressed",
+      "foreground": "--focus-ring-offset-color",
+      "background": "--toggle-button-border-color",
+      "requirement": "non-text"
+    },
+    {
+      "id": "focus-ring-offset-on-toggle-button-pressed-fill",
+      "criterion": "1.4.11",
+      "description": "Focus separator against the fill of a pressed toggle button it surrounds",
+      "foreground": "--focus-ring-offset-color",
+      "background": "--toggle-button-pressed-background",
+      "requirement": "non-text"
+    },
+    {
       "id": "toast-success-text-on-fill",
       "criterion": "1.4.3",
       "description": "Title and text of a success toast on its fill",

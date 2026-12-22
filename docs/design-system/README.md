@@ -10,8 +10,8 @@ and a rationale that lives next to a value is a rationale nobody updates when th
 - **[Foundations](./foundations.md)** — what the system is for, the token architecture, the themes,
   the colour rules, data visualisation, icons, the conventions no token can enforce, the responsive
   strategy and the tone of voice.
-- **[Forms](./forms.md)** — the button, form validation, the form and its fields, and the small
-  displays used next to them: toggletip, badge, avatar and spinner.
+- **[Forms](./forms.md)** — the button, the toggle button group, form validation, the form and its
+  fields, and the small displays used next to them: toggletip, badge, avatar and spinner.
 - **[Feedback and overlays](./feedback-and-overlays.md)** — the live announcer, alert, alert banner,
   toast, empty state, dialog and tabs.
 - **[Data](./data.md)** — the table, the data table, the vitals card and the metric chart.

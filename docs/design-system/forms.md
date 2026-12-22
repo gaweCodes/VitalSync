@@ -59,6 +59,46 @@ Under forced colours the arc is drawn in `ButtonText`.
 loading by the [`Form`](#form) until `OnValidSubmit` has finished, without the page binding
 `Loading`. Only the clicked button loads, not every submit button in the form.
 
+## Toggle button group
+
+A labelled row of buttons of which exactly one is pressed: `ToggleButtonGroup` with one
+`ToggleButton` per choice. It switches what a page shows — a period, a measure — and takes effect
+the moment a button is pressed, so like [`Toggle`](#toggle) it has no validation and no place in a
+[`Form`](#form): `Value` and `ValueChanged` are used with `@bind-Value`, and the value type is the
+group's type parameter, which its buttons take over. A choice that belongs to a record and is
+only applied on submit is a [`RadioGroup`](#radio-group).
+
+**The group is named by a visible label.** `Label` is mandatory on the group and on every button; a
+missing one throws, and so does a `ToggleButton` outside a group. The group is a `<div
+role="group">` with `aria-labelledby` pointing at its label, which sits above the buttons, so a
+screen reader reaches each button as part of "Zeitraum" rather than as a loose button. Any other
+attribute is passed through to the group.
+
+**Each button is a native `<button type="button">` with `aria-pressed`.** That keeps the keyboard and
+the announcement the browser's own: Tab reaches every button, Space and Enter press it, and a screen
+reader reads the label, "toggle button" and pressed or not pressed. There is no arrow-key navigation
+and no JavaScript; a group of three or four buttons is short enough to tab through, and the
+radio-like roving focus would hide the buttons that are not pressed from Tab. Pressing the button
+that is already pressed changes nothing, so the group can never end up with none pressed.
+
+**The pressed state is a fill, a weight and a mark, never a colour alone.** A pressed button takes
+the primary action fill with the on-action text colour, semibold text and a check mark before the
+label. A button that is not pressed looks like a secondary button: outlined, primary-coloured text,
+a surface fill on hover. The mark is a `currentColor` icon and `aria-hidden`, so it survives forced
+colours, where the fill is dropped, and leaves the meaning to `aria-pressed`. Its slot is reserved
+on every button and only made visible when pressed, and the label reserves the width of its semibold
+form the same way [`Tabs`](./feedback-and-overlays.md#tabs) does, so pressing a button never moves
+its neighbours. Every button is at least 44×44 px, and the row wraps on a narrow screen.
+
+**No disabled state.** Every period or measure a page offers can be chosen; a choice that does not
+apply is left out rather than shown and refused.
+
+**Tokens and rules.** The group has its own `--toggle-button-group-*` and `--toggle-button-*` set,
+pointing at the same semantic roles as a secondary and a primary button. Its own rules measure the
+group label, the label of a button that is not pressed on page, card and its hover fill, the border
+and its hover colour against page and card, the pressed fill and its hover against page and card,
+label and mark on both pressed fills, and the focus separator against border and fill.
+
 ## Form validation
 
 **Visual coding.** An error is border plus icon plus text, optionally the subtle fill. Never colour

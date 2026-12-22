@@ -155,7 +155,7 @@ colours, therefore no rules.
 ## How this is kept true
 
 `tools/VitalSync.DesignTokens.Contrast` resolves every `var()` chain per theme and measures the
-pairs named in the rule document — 750 contrast checks and 6 separation checks at the time of
+pairs named in the rule document — 798 contrast checks and 6 separation checks at the time of
 writing. All pass except the two status-colour separation checks, which run under a waiver (see
 [Data visualisation](./foundations.md#data-visualisation)).
 
@@ -199,7 +199,8 @@ service or a JavaScript module of its own? Inside each level, components are gro
 a page imports a handful of namespaces rather than one per component. The folder is the namespace,
 which `.editorconfig` enforces.
 
-- **`Primitives/`** holds single controls and displays: `Actions/` (button), `Inputs/` (form and
+- **`Primitives/`** holds single controls and displays: `Actions/` (button, toggle button group),
+  `Inputs/` (form and
   every field that takes input), `Display/` (badge, avatar, spinner, toggletip).
 - **`Patterns/`** holds composed components: `Feedback/` (alert, alert banner, toast, empty state),
   `Overlays/` (dialogs), `Data/` (table, data table, vitals card, metric chart),

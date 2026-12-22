@@ -1,0 +1,70 @@
+.vs-toggle-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--toggle-button-gap);
+    min-height: var(--toggle-button-min-height);
+    min-width: var(--toggle-button-min-width);
+    padding-inline: var(--toggle-button-padding-inline);
+    border-radius: var(--toggle-button-radius);
+    border: var(--toggle-button-border-width) solid var(--toggle-button-border-color);
+    background-color: transparent;
+    color: var(--toggle-button-text-color);
+    font-family: var(--font-family-ui);
+    font-size: var(--font-size-200);
+    font-weight: var(--toggle-button-font-weight);
+    line-height: var(--line-height-tight);
+    cursor: pointer;
+    transition: background-color var(--motion-duration-fast) var(--motion-easing),
+                border-color var(--motion-duration-fast) var(--motion-easing),
+                color var(--motion-duration-fast) var(--motion-easing);
+}
+
+    .vs-toggle-button:hover {
+        background-color: var(--toggle-button-background-hover);
+        border-color: var(--toggle-button-border-color-hover);
+    }
+
+    .vs-toggle-button[aria-pressed="true"] {
+        background-color: var(--toggle-button-pressed-background);
+        border-color: var(--toggle-button-pressed-background);
+        color: var(--toggle-button-pressed-text-color);
+        font-weight: var(--toggle-button-pressed-font-weight);
+    }
+
+        .vs-toggle-button[aria-pressed="true"]:hover {
+            background-color: var(--toggle-button-pressed-background-hover);
+            border-color: var(--toggle-button-pressed-background-hover);
+        }
+
+.vs-toggle-button__mark {
+    display: inline-flex;
+    flex-shrink: 0;
+    width: var(--toggle-button-icon-size);
+    height: var(--toggle-button-icon-size);
+    visibility: hidden;
+}
+
+    .vs-toggle-button__mark ::deep svg {
+        width: 100%;
+        height: 100%;
+    }
+
+.vs-toggle-button[aria-pressed="true"] .vs-toggle-button__mark {
+    visibility: visible;
+}
+
+.vs-toggle-button__text {
+    display: inline-flex;
+    flex-direction: column;
+}
+
+    .vs-toggle-button__text::after {
+        content: attr(data-text);
+        height: 0;
+        overflow: hidden;
+        visibility: hidden;
+        font-weight: var(--toggle-button-pressed-font-weight);
+        pointer-events: none;
+        user-select: none;
+    }

@@ -25,4 +25,5 @@ public enum SystemIconName
     Footprints,
     Heartbeat,
     Moon,
+    Scales,
 }

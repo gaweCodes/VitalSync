@@ -1,0 +1,37 @@
+@namespace VitalSync.DesignSystem.Primitives.Actions
+@typeparam TValue
+
+<button type="button"
+        class="vs-toggle-button"
+        aria-pressed="@(ParentGroup.IsPressed(Value) ? "true" : "false")"
+        @onclick="HandleClickAsync">
+    <span class="vs-toggle-button__mark" aria-hidden="true">
+        <SystemIcon Name="SystemIconName.Check" />
+    </span>
+    <span class="vs-toggle-button__text" data-text="@Label">@Label</span>
+</button>
+
+@code {
+    [Parameter, EditorRequired]
+    public TValue Value { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    [CascadingParameter]
+    private ToggleButtonGroup<TValue>? Group { get; set; }
+
+    private ToggleButtonGroup<TValue> ParentGroup => Group
+        ?? throw new InvalidOperationException("ToggleButton must be placed inside a ToggleButtonGroup.");
+
+    protected override void OnParametersSet()
+    {
+        if (string.IsNullOrWhiteSpace(Label))
+        {
+            throw new InvalidOperationException(
+                "ToggleButton requires a visible Label; label-less toggle buttons are not supported.");
+        }
+    }
+
+    private Task HandleClickAsync() => ParentGroup.SelectAsync(Value);
+}

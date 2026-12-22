@@ -1,0 +1,59 @@
+@namespace VitalSync.DesignSystem.Primitives.Actions
+@typeparam TValue
+@attribute [CascadingTypeParameter(nameof(TValue))]
+
+<div @attributes="AdditionalAttributes"
+     class="vs-toggle-button-group"
+     role="group"
+     aria-labelledby="@LabelId">
+    <span id="@LabelId" class="vs-toggle-button-group__label">@Label</span>
+    <div class="vs-toggle-button-group__buttons">
+        <CascadingValue Value="this">
+            @ChildContent
+        </CascadingValue>
+    </div>
+</div>
+
+@code {
+    private readonly string _groupId = $"vs-toggle-button-group-{Guid.NewGuid():N}";
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    [Parameter]
+    public TValue Value { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback<TValue> ValueChanged { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string LabelId => $"{_groupId}-label";
+
+    protected override void OnParametersSet()
+    {
+        if (string.IsNullOrWhiteSpace(Label))
+        {
+            throw new InvalidOperationException(
+                "ToggleButtonGroup requires a visible Label; it names the group for assistive technology.");
+        }
+    }
+
+    internal bool IsPressed(TValue value) => EqualityComparer<TValue>.Default.Equals(Value, value);
+
+    internal async Task SelectAsync(TValue value)
+    {
+        if (IsPressed(value))
+        {
+            return;
+        }
+
+        Value = value;
+        StateHasChanged();
+        await ValueChanged.InvokeAsync(value);
+    }
+}

@@ -1,0 +1,69 @@
+@page "/design-system/toggle-button-group"
+@layout GalleryLayout
+@rendermode InteractiveServer
+
+<PageTitle>Umschaltgruppe · Design System · VitalSync</PageTitle>
+
+<h1>Umschaltgruppe (<code>ToggleButtonGroup</code>)</h1>
+<p>
+    Eine beschriftete Gruppe von Schaltflächen, von denen genau eine gedrückt ist. Sie wählt eine
+    Ansicht, etwa einen Zeitraum, wirkt sofort und gehört deshalb nicht in ein
+    <a href="design-system/form"><code>Form</code></a>. Jede Schaltfläche ist eine native
+    Schaltfläche mit <code>aria-pressed</code> und ein eigener Tabulator-Halt. Die gedrückte
+    Schaltfläche zeigt sich über die Füllung, die fettere Schrift und ein Häkchen, nie nur über die
+    Farbe. Die Begründungen stehen in
+    <a href="https://github.com/gaweCodes/VitalSync/blob/main/docs/design-system/forms.md#toggle-button-group">docs/design-system/forms.md</a>.
+</p>
+
+<div class="vs-gallery__themes">
+    @foreach (var demo in _themes)
+    {
+        <section data-theme="@demo.Theme" class="vs-gallery__theme-panel">
+            <h2>@demo.Title</h2>
+
+            <h3>Beispiel</h3>
+            <div class="vs-gallery__stack">
+                <ToggleButtonGroup @bind-Value="demo.Range" Label="Zeitraum">
+                    <ToggleButton Value="30" Label="30 Tage" />
+                    <ToggleButton Value="90" Label="90 Tage" />
+                    <ToggleButton Value="365" Label="1 Jahr" />
+                </ToggleButtonGroup>
+
+                <p class="vs-gallery__status">Angezeigt werden die letzten @demo.Range Tage.</p>
+            </div>
+
+            <h3>Zustände</h3>
+            <div class="vs-gallery__stack">
+                <ToggleButtonGroup @bind-Value="demo.Metric" Label="Messgrösse">
+                    <ToggleButton Value="@("weight")" Label="Gewicht" />
+                    <ToggleButton Value="@("body-fat")" Label="Körperfettanteil" />
+                    <ToggleButton Value="@("waist")" Label="Bauchumfang" />
+                    <ToggleButton Value="@("resting-heart-rate")" Label="Ruhepuls" />
+                </ToggleButtonGroup>
+            </div>
+        </section>
+    }
+</div>
+
+<h2>Verwendung</h2>
+<pre><code>&lt;ToggleButtonGroup @@bind-Value="range" Label="Zeitraum"&gt;
+    &lt;ToggleButton Value="30" Label="30 Tage" /&gt;
+    &lt;ToggleButton Value="90" Label="90 Tage" /&gt;
+    &lt;ToggleButton Value="365" Label="1 Jahr" /&gt;
+&lt;/ToggleButtonGroup&gt;
+</code></pre>
+
+@code {
+    private readonly ThemeDemo[] _themes = [new("light", "Hell"), new("dark", "Dunkel")];
+
+    private sealed class ThemeDemo(string theme, string title)
+    {
+        public string Theme { get; } = theme;
+
+        public string Title { get; } = title;
+
+        public int Range { get; set; } = 30;
+
+        public string Metric { get; set; } = "body-fat";
+    }
+}

@@ -323,6 +323,26 @@
   --button-radius: var(--radius-md);
   --button-font-weight: var(--font-weight-semibold);
 
+  --toggle-button-group-gap: var(--space-2);
+  --toggle-button-group-label-font-weight: var(--font-weight-semibold);
+  --toggle-button-group-label-text-color: var(--color-text-primary);
+  --toggle-button-min-height: var(--touch-target-min);
+  --toggle-button-min-width: var(--touch-target-min);
+  --toggle-button-padding-inline: var(--space-3);
+  --toggle-button-gap: var(--space-2);
+  --toggle-button-radius: var(--radius-md);
+  --toggle-button-border-width: var(--border-width-thin);
+  --toggle-button-icon-size: var(--icon-size-sm);
+  --toggle-button-font-weight: var(--font-weight-regular);
+  --toggle-button-text-color: var(--color-action-primary);
+  --toggle-button-border-color: var(--color-border-interactive);
+  --toggle-button-border-color-hover: var(--color-border-interactive-hover);
+  --toggle-button-background-hover: var(--color-background-surface);
+  --toggle-button-pressed-background: var(--color-action-primary);
+  --toggle-button-pressed-background-hover: var(--color-action-primary-hover);
+  --toggle-button-pressed-text-color: var(--color-text-on-action);
+  --toggle-button-pressed-font-weight: var(--font-weight-semibold);
+
   --focus-ring-width: var(--border-width-thick);
   --focus-ring-offset: 2px;
   --focus-ring-color: var(--color-focus-ring);
