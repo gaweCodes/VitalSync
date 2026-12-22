@@ -31,7 +31,7 @@ public sealed class PersonRemovalTests(PeopleService service)
         await service.WaitUntilFailedAsync(new GetProfileQuery(personId));
         await service.WaitUntilFailedAsync(new GetPreferencesQuery(personId));
         await service.WaitUntilFailedAsync(new GetProfilePictureQuery(personId));
-        await service.WaitUntilAsync(new GetMeasurementHistoryQuery(personId), view => view == MeasurementHistoryView.Empty);
+        await service.WaitUntilAsync(new GetMeasurementHistoryQuery(personId), view => view is { BodyWeights.Count: 0, Heights.Count: 0, DailyActivityLevels.Count: 0 });
         Assert.False(await service.ReadAsync(context => context.MeasurementEntries.AnyAsync(row => row.PersonId == personId.Value, TestContext.Current.CancellationToken)));
         Assert.False(await service.ReadAsync(context => context.MeasurementHistories.AnyAsync(row => row.PersonId == personId.Value, TestContext.Current.CancellationToken)));
     }

@@ -1,6 +1,6 @@
 using VitalSync.People.Domain.Persons;
 
-namespace VitalSync.People.Application.Measurements.Commands;
+namespace VitalSync.People.Application.Measurements;
 
 public interface IPersonTimeZones
 {

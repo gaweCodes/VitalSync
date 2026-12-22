@@ -4,5 +4,5 @@ namespace VitalSync.People.Application.Measurements.Queries.GetMeasurementHistor
 
 public interface IMeasurementHistoryStore
 {
-    Task<MeasurementHistoryView?> FindAsync(PersonId personId, CancellationToken cancellationToken);
+    Task<RecordedMeasurements> GetAsync(PersonId personId, CancellationToken cancellationToken);
 }

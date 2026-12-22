@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using VitalSync.People.Application.Measurements.Commands;
+using VitalSync.People.Application.Measurements;
 using VitalSync.People.Domain.Persons;
 using VitalSync.People.Infrastructure.Persistence;
 

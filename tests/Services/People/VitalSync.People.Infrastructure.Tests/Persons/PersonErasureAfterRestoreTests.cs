@@ -38,7 +38,7 @@ public sealed class PersonErasureAfterRestoreTests(PeopleService service) : ICla
         Assert.Null(await service.StoredDisplayNameAsync(personId));
         Assert.False(await HasKeyAsync());
         await service.WaitUntilFailedAsync(new GetProfileQuery(personId));
-        await service.WaitUntilAsync(new GetMeasurementHistoryQuery(personId), view => view == MeasurementHistoryView.Empty);
+        await service.WaitUntilAsync(new GetMeasurementHistoryQuery(personId), view => view is { BodyWeights.Count: 0, Heights.Count: 0, DailyActivityLevels.Count: 0 });
 
         async Task<bool> HasKeyAsync()
         {

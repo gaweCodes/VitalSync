@@ -13,7 +13,7 @@ public sealed class RemoveHeightHandler(IRepository<MeasurementHistory, PersonId
         var history = await repository.GetByIdAsync(command.PersonId, cancellationToken).ConfigureAwait(false);
         if (history is null)
         {
-            return MeasurementFailures.NotFound(command.PersonId);
+            return MeasurementFailures.NoValueOnDay();
         }
 
         history.RemoveHeight(command.Day);

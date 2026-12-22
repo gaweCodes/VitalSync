@@ -1,4 +1,4 @@
-using VitalSync.People.Application.Measurements.Commands;
+using VitalSync.People.Application.Measurements;
 using VitalSync.People.Application.Persons.Commands.ChangeProfile;
 using VitalSync.People.Application.Persons.Commands.SetPreferences;
 using VitalSync.People.Application.Persons.Queries.GetPreferences;

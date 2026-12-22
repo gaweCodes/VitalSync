@@ -111,4 +111,17 @@ public sealed class PersonValueTests
 
         Assert.Equal(new DateOnly(year, month, day), TimeZoneCalendar.Today(timeZone, now));
     }
+
+    [Theory]
+    [InlineData(0, 30, 1, 30)]
+    [InlineData(1, 30, 3, 30)]
+    public void A_local_date_time_follows_the_daylight_saving_change(int utcHour, int utcMinute, int localHour, int localMinute)
+    {
+        var instant = new DateTimeOffset(2026, 3, 29, utcHour, utcMinute, 0, TimeSpan.Zero);
+
+        var local = TimeZoneCalendar.LocalDateTime("Europe/Zurich", instant);
+
+        Assert.Equal(new DateTime(2026, 3, 29, localHour, localMinute, 0, DateTimeKind.Unspecified), local);
+        Assert.Equal(DateTimeKind.Unspecified, local.Kind);
+    }
 }

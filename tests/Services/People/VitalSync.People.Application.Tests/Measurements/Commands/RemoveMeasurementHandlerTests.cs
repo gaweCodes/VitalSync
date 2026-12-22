@@ -58,7 +58,7 @@ public sealed class RemoveMeasurementHandlerTests
     [InlineData("body-weight")]
     [InlineData("height")]
     [InlineData("daily-activity-level")]
-    public async Task Removing_a_value_without_a_history_is_not_found(string measurement)
+    public async Task Removing_a_value_without_a_history_has_no_value_on_the_day(string measurement)
     {
         var personId = PersonId.New();
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -74,8 +74,8 @@ public sealed class RemoveMeasurementHandlerTests
         };
 
         var failure = Assert.Single(result.Failures);
-        Assert.Equal("measurement-history.not_found", failure.Code);
-        Assert.Equal(FailureCategory.NotFound, failure.Category);
+        Assert.Equal("measurement.day.no-value", failure.Code);
+        Assert.Equal(FailureCategory.BusinessRule, failure.Category);
     }
 
     [Fact]

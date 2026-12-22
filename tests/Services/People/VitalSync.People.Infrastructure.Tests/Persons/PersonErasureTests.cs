@@ -50,7 +50,7 @@ public sealed class PersonErasureTests(PeopleService service)
         await service.WaitUntilFailedAsync(new GetProfileQuery(personId));
         await service.WaitUntilFailedAsync(new GetPreferencesQuery(personId));
         await service.WaitUntilFailedAsync(new GetProfilePictureQuery(personId));
-        await service.WaitUntilAsync(new GetMeasurementHistoryQuery(personId), view => view == MeasurementHistoryView.Empty);
+        await service.WaitUntilAsync(new GetMeasurementHistoryQuery(personId), view => view is { BodyWeights.Count: 0, Heights.Count: 0, DailyActivityLevels.Count: 0 });
         Assert.False(await service.ReadAsync(context => context.MeasurementEntries.AnyAsync(row => row.PersonId == personId.Value, TestContext.Current.CancellationToken)));
     }
 
@@ -83,7 +83,7 @@ public sealed class PersonErasureTests(PeopleService service)
         Assert.Equal("person.not_found", await FailureCodeAsync(new ChangeProfileCommand(personId, "Anna Muster", null, null)));
         Assert.Equal("person.not_found", await FailureCodeAsync(new SetPreferencesCommand(personId, "Europe/Zurich", DayOfWeek.Monday)));
         Assert.Equal(DataSubjectErasedException.FailureCode, await FailureCodeAsync(new RecordHeightCommand(personId, 176, null)));
-        Assert.Equal("measurement-history.not_found", await FailureCodeAsync(new RemoveHeightCommand(personId, new DateOnly(2026, 1, 1))));
+        Assert.Equal("measurement.day.no-value", await FailureCodeAsync(new RemoveHeightCommand(personId, new DateOnly(2026, 1, 1))));
         Assert.Equal(DataSubjectErasedException.FailureCode, await FailureCodeAsync(new UploadProfilePictureCommand(personId, TestImages.Encode(64, 64, SKEncodedImageFormat.Png))));
         Assert.True((await service.SendAsync(new DeleteProfilePictureCommand(personId))).IsSuccess);
     }
@@ -114,6 +114,14 @@ public sealed class PersonErasureTests(PeopleService service)
     }
 
     private async Task<string> FailureCodeAsync(ICommand command)
+    {
+        var result = await service.SendAsync(command);
+        Assert.True(result.IsFailure);
+        return Assert.Single(result.Failures).Code;
+    }
+
+    private async Task<string> FailureCodeAsync<TResult>(ICommand<TResult> command)
+        where TResult : notnull
     {
         var result = await service.SendAsync(command);
         Assert.True(result.IsFailure);

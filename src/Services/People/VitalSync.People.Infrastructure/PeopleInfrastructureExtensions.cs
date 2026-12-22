@@ -1,7 +1,7 @@
 using GaWeCodes.Thessera.Application.ReadModels;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using VitalSync.People.Application.Measurements.Commands;
+using VitalSync.People.Application.Measurements;
 using VitalSync.People.Application.Measurements.Queries.GetMeasurementHistory;
 using VitalSync.People.Application.Persons.Queries.GetPreferences;
 using VitalSync.People.Application.Persons.Queries.GetProfile;
@@ -31,7 +31,7 @@ public static class PeopleInfrastructureExtensions
         services.AddScoped<IProfileStore, ProfileStore>();
         services.AddScoped<IPreferencesStore, PreferencesStore>();
         services.AddScoped<IPersonTimeZones, PersonTimeZones>();
-        services.AddScoped<RecordedDays>();
+        services.AddScoped<PersonCalendars>();
         services.AddScoped<IProfilePictureStore, ProfilePictureStore>();
         services.AddScoped<IMeasurementHistoryStore, MeasurementHistoryStore>();
 
