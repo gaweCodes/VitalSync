@@ -271,7 +271,11 @@ running system then changes the profile through the BFF's REST endpoint and read
 whole path from the BFF over gRPC into People's write and read databases is covered. A further test
 does the same with the preferences: it reads the current ones, picks another time zone from the list
 the BFF serves and another first day of the week, so the reading proves the change rather than the
-defaults, and reads until both are visible. A person is
+defaults, and reads until both are visible. A test of the measurement history records a body
+weight, a height and a daily activity level on a past day through the BFF, reads each back with the
+time it was recorded in, records another value on the same day and reads that, then removes the
+entry and reads until it is gone. Each run picks its days and values at random, and the recording
+time the history shows has to match the one the answer to recording gave. A person is
 created asynchronously after the first sign-in and a profile is read from the read database, so the
 tests repeat the change while the person is not found yet and the reading until the change is
 visible. All of them share one running system. They need Docker and
