@@ -164,7 +164,9 @@ Because the write and read databases are separate, read-model updates are necess
 and **eventually consistent**. Latency is typically low, but correctness must never depend on the
 lag being zero. Read-your-writes is handled at the BFF or in the UI, where it matters. After a
 successful change the UI keeps showing the values it sent, with a confirmation, rather than reading
-the read model again and possibly showing the state before the change. Where a read model may not
+the read model again and possibly showing the state before the change. Where the service decides
+part of the change itself, such as the instant a measurement was recorded, its answer carries that
+part, so the UI shows the change in full from the answer alone. Where a read model may not
 exist yet, such as the profile right after the first sign-in, the UI asks again for a few seconds
 before it reports a failure.
 
@@ -304,6 +306,10 @@ time zone. A day in the future is rejected. The calendar day is a fact in its ow
 recomputed from the instant. A later change of time zone, travel or a daylight-saving switch
 therefore never moves a past fact to another day, and daily and weekly figures stay as they were
 when they were recorded.
+
+Which day is today, and the local time an instant is shown in, also follow the person's time zone.
+A service answers both with the data it returns, so the frontend never derives them from the
+clock or the time zone of the device it runs on.
 
 The time zone and the first day of the week are owned by [People](./domains/people.md) as
 preferences, so every context uses one definition of "day" and "week".

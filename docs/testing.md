@@ -4,8 +4,9 @@ Automated tests cover the services and their integrations. This document describ
 at which level and the principles behind it; the tools themselves are described in
 [Technologies](./technologies.md).
 
-**Status:** the services exist as skeletons; only the People service, the BFF and the profile page
-of the frontend have code beyond that so far. People's domain, application, infrastructure and API
+**Status:** the services exist as skeletons; only the People service, the BFF and the profile and
+measurements pages of the frontend have code beyond that so far. People's domain, application,
+infrastructure and API
 tests are real, and so are those of the BFF and the frontend. The other services have none yet. The test categories and the project layout below describe intent for them;
 the sections from [Design token contrast](#design-token-contrast) onward describe tests that exist.
 
@@ -163,10 +164,12 @@ in the service. The tests cover:
 - **Mapping** — a profile and the preferences are read and changed with every field mapped between
   JSON and the contract, the time zones arrive with their former names, and a request whose shape is
   wrong, such as a first day of the week that does not exist, is rejected with a code before any
-  service is called.
+  service is called. The measurement history is read with today and every entry, and a value is
+  recorded and removed for the day named in the address; an address without a valid day, a missing
+  value and an unknown daily activity level are rejected before any service is called.
 - **Failures** — each gRPC status arrives as problem details with its HTTP status, and the failures
   of an invalid argument arrive with their codes, per field as the frontend names it, such as a time
-  zone People does not know.
+  zone People does not know. Removing a day that has no value is answered as unprocessable.
 - **The hosted path** — a profile is read and changed through the real gRPC clients against a
   service that, like a hosted one, accepts only HTTP/2 without TLS and is found through service
   discovery with plain HTTP allowed. That service is a fake answering the contracts, so the test
@@ -191,6 +194,23 @@ personal details and its calendar section cover:
   from the one in the field, a hint offers it; taking it fills the field and moves focus there
   without saving, and replaces text that matched no zone. A zone that is not in the list, or none
   at all, shows no hint.
+
+The tests of the measurements page cover each of weight, height and daily activity level:
+
+- **Loading** — the page shows that it is loading, then lists each measure newest day first, or
+  explains how to start when a measure has no entries. A failure to load is reported with a retry;
+  a failed retry moves focus to the message, a successful one to the day field.
+- **Recording** — the day starts at the today the BFF named, and the form says that a new value
+  replaces the old one. A value is sent as the BFF expects it and its row appears, replacing the row
+  of a day that already had one, and is confirmed. A missing
+  value is caught before anything is sent; a value the BFF rejects shows a hint next to its field
+  and takes focus, and any other failure is reported as a failed save.
+- **Removing** — a removal asks first, then drops the row and returns focus to the list, or to the
+  empty state once the last entry is gone. A day the BFF answers as having no value counts as
+  removed, since the value is gone either way. A failed removal keeps the row, reports it and
+  returns focus to the button that opened the question.
+- **The weight chart** — it covers the chosen period ending today, with a gap on every day without
+  a value, and is not shown while there is no weight.
 
 ## Aggregate conventions and persisted names
 

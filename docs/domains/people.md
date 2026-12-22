@@ -9,9 +9,11 @@ the person with its preferences, the measurement history, the profile picture an
 identity, with the commands, queries and policies acting on them, their persistence, their read
 models and the integration events they publish. The API, the BFF and the profile page cover the
 personal details and the preferences: the display name, the date of birth and the biological sex,
-the time zone and the first day of the week can be read and changed.
-Measurements and the profile picture are not reachable from outside the service yet. Households
-and data sharing follow later.
+the time zone and the first day of the week can be read and changed. The measurements page covers
+the measurement history: weight, height and daily activity level can be recorded for a day,
+corrected and removed, and the weight is shown as a chart over a chosen period.
+The profile picture is not reachable from outside the service yet. Households and data sharing
+follow later.
 
 ## Purpose
 
@@ -186,14 +188,19 @@ described in [Patterns](../patterns.md#time-and-calendar-days): the person choos
 yesterday's weight can be entered today, and without a choice it is today in the time zone of the
 person's [preferences](#preferences). Recording reads that time zone from People's own read model of
 the preferences, because a command changes only the measurement history; a change of time zone
-therefore applies to recording once the read model has caught up, moments later.
+therefore applies to recording once the read model has caught up, moments later. Reading the
+history answers in the same time zone: it names which day is today for the person and shows when
+each entry was recorded in local time, so both match the person's own calendar and clock rather
+than the server's.
 
 - **One value per day.** Weight, height and daily activity level each hold at most one value per
   calendar day.
 - **A second value corrects the first.** Recording a value for a day that already has one replaces
   it as a correction. The replaced value stays in the event-sourced history.
 - **A value can be removed.** Removing the value of a day takes it back, so the value of the
-  latest earlier day holds again. The removed value stays in the event-sourced history.
+  latest earlier day holds again. The removed value stays in the event-sourced history. Removing
+  the value of a day that has none breaks a business rule, so a second removal of the same day is
+  refused rather than silently accepted.
 - **A value holds until the next one.** Each value applies from its day until a later day has a
   value of its own. The current value is the one with the latest day, not the one recorded last, so
   entering yesterday's weight never replaces today's.
