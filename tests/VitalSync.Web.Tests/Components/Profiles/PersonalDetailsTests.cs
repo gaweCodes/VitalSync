@@ -149,15 +149,17 @@ public sealed class PersonalDetailsTests : BunitContext
     }
 
     [Fact]
-    public void A_failed_retry_keeps_the_message_and_moves_focus_to_it()
+    public async Task A_failed_retry_keeps_the_message_and_moves_focus_to_it()
     {
         _backend.Otherwise = HttpStatusCode.InternalServerError;
         var cut = Render<PersonalDetails>();
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".vs-alert")));
 
-        cut.Find(".vs-alert__action button").Click();
+        await cut.Find(".vs-alert__action button").ClickAsync();
 
-        cut.WaitForAssertion(() => Assert.Equal(ElementReferenceOf(cut.Find(".vs-alert__title")), LastFocused()));
+        cut.WaitForAssertion(() => Assert.NotNull(LastFocused()));
+        var focused = LastFocused();
+        Assert.Equal(focused, await FocusedBy(cut, cut.FindComponent<Alert>().Instance.FocusAsync));
         Assert.Equal(2, _backend.Requests.Count);
         Assert.Equal("Erneut versuchen", cut.Find(".vs-alert__action button").TextContent.Trim());
     }
@@ -291,8 +293,11 @@ public sealed class PersonalDetailsTests : BunitContext
             .Single(candidate => candidate.TextContent.Trim() == label)
             .QuerySelector("input")!;
 
-    private static string? ElementReferenceOf(AngleSharp.Dom.IElement element) =>
-        element.GetAttribute("blazor:elementReference");
+    private async Task<string?> FocusedBy(IRenderedComponent<PersonalDetails> cut, Func<ValueTask> focus)
+    {
+        await cut.InvokeAsync(() => focus().AsTask());
+        return LastFocused();
+    }
 
     private string? LastFocused() =>
         JSInterop.Invocations

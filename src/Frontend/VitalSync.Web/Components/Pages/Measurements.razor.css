@@ -1,0 +1,13 @@
+.measurements ::deep .measurement-tab {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    padding-block-start: var(--space-4);
+}
+
+.measurements ::deep .measurement-tab form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    align-items: flex-start;
+}

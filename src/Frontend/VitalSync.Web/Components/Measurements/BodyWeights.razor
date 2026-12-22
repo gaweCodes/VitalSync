@@ -1,0 +1,146 @@
+@using System.ComponentModel.DataAnnotations
+@using VitalSync.Bff.Contracts
+@using VitalSync.Web.Measurements
+@implements IDisposable
+@inject MeasurementsClient Client
+@inject ToastService Toasts
+
+<div class="measurement-tab">
+    <Form EditContext="_editContext" OnValidSubmit="SaveAsync">
+        <DataAnnotationsValidator />
+
+        <DateField @ref="_dayField"
+                   @bind-Value="_model.Day"
+                   Label="Tag"
+                   Required="true"
+                   HelperText="@MeasurementTexts.Replaces" />
+
+        <Input @ref="_kilogramsField"
+               TValue="decimal?"
+               @bind-Value="_model.Kilograms"
+               Label="Gewicht"
+               Required="true"
+               inputmode="decimal">
+            <Suffix>kg</Suffix>
+        </Input>
+
+        <Button Variant="ButtonVariant.Primary" Type="submit">Speichern</Button>
+    </Form>
+
+    @if (_editor!.Entries.Count > 0)
+    {
+        <ToggleButtonGroup TValue="int" Label="Zeitraum des Diagramms" @bind-Value="_days">
+            <ToggleButton TValue="int" Value="30" Label="30 Tage" />
+            <ToggleButton TValue="int" Value="90" Label="90 Tage" />
+            <ToggleButton TValue="int" Value="365" Label="1 Jahr" />
+        </ToggleButtonGroup>
+
+        <MetricChart Title="Gewichtsverlauf"
+                     HeadingLevel="2"
+                     Kind="MetricChartKind.Line"
+                     Unit="kg"
+                     Decimals="1"
+                     Points="ChartPoints" />
+    }
+
+    <MeasurementEntries TEntry="BodyWeightEntryDocument"
+                        Entries="_editor.Entries"
+                        DayOf="entry => entry.Day"
+                        RecordedAtOf="entry => entry.RecordedAt"
+                        Caption="Erfasste Gewichte"
+                        QueryName="weights"
+                        EmptyTitle="Noch kein Gewicht erfasst"
+                        EmptyText="Erfasse dein erstes Gewicht im Formular. Danach erscheinen hier der Verlauf und die Liste."
+                        Remove="RemoveAsync">
+        <ValueColumn>
+            <DataTableColumn TItem="BodyWeightEntryDocument"
+                             TValue="decimal"
+                             Title="Gewicht in kg"
+                             Value="entry => entry.Kilograms"
+                             Key="kilograms"
+                             Sortable="true"
+                             Format="0.0" />
+        </ValueColumn>
+    </MeasurementEntries>
+</div>
+
+@code {
+    private readonly BodyWeightModel _model = new();
+    private EditContext _editContext = default!;
+    private MeasurementEditor<BodyWeightEntryDocument>? _editor;
+    private DateField? _dayField;
+    private Input<decimal?>? _kilogramsField;
+    private int _days = 90;
+
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<BodyWeightEntryDocument> History { get; set; } = [];
+
+    private IReadOnlyList<MetricChartPoint> ChartPoints
+    {
+        get
+        {
+            var kilograms = _editor!.Entries.ToDictionary(entry => entry.Day, entry => entry.Kilograms);
+            var first = Today.AddDays(1 - _days);
+
+            return
+            [
+                .. Enumerable.Range(0, _days)
+                    .Select(first.AddDays)
+                    .Select(day => new MetricChartPoint(day, kilograms.TryGetValue(day, out var value) ? value : null)),
+            ];
+        }
+    }
+
+    public ValueTask FocusAsync() => _dayField?.FocusAsync() ?? ValueTask.CompletedTask;
+
+    protected override void OnInitialized()
+    {
+        _model.Day = Today;
+        _editContext = new EditContext(_model);
+        _editor = new MeasurementEditor<BodyWeightEntryDocument>(
+            _editContext,
+            History,
+            entry => entry.Day,
+            Toasts,
+            [
+                new(nameof(BodyWeightModel.Day), FocusAsync),
+                new(nameof(BodyWeightModel.Kilograms), () => _kilogramsField!.FocusAsync()),
+            ]);
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _editor!.FocusPendingAsync().AsTask();
+
+    private Task SaveAsync()
+    {
+        var kilograms = _model.Kilograms!.Value;
+
+        return _editor!.SaveAsync(cancellationToken => new(
+            Client.RecordBodyWeightAsync(_model.Day!.Value, kilograms, cancellationToken),
+            recorded => new BodyWeightEntryDocument(recorded.Day, kilograms, recorded.RecordedAt)));
+    }
+
+    private async Task<bool> RemoveAsync(DateOnly day)
+    {
+        var removed = await _editor!.RemoveAsync(day, Client.RemoveBodyWeightAsync).ConfigureAwait(true);
+        if (removed)
+        {
+            StateHasChanged();
+        }
+
+        return removed;
+    }
+
+    public void Dispose() => _editor?.Dispose();
+
+    private sealed class BodyWeightModel
+    {
+        [Required(ErrorMessage = MeasurementTexts.MissingDay)]
+        public DateOnly? Day { get; set; }
+
+        [Required(ErrorMessage = "Bitte gib dein Gewicht ein.")]
+        public decimal? Kilograms { get; set; }
+    }
+}

@@ -1,0 +1,129 @@
+@using System.ComponentModel.DataAnnotations
+@using VitalSync.Bff.Contracts
+@using VitalSync.Web.Measurements
+@implements IDisposable
+@inject MeasurementsClient Client
+@inject ToastService Toasts
+
+<div class="measurement-tab">
+    <Form EditContext="_editContext" OnValidSubmit="SaveAsync">
+        <DataAnnotationsValidator />
+
+        <DateField @ref="_dayField"
+                   @bind-Value="_model.Day"
+                   Label="Tag"
+                   Required="true"
+                   HelperText="@MeasurementTexts.Replaces" />
+
+        <RadioGroup @ref="_levelField"
+                    TValue="DailyActivityLevel?"
+                    @bind-Value="_model.DailyActivityLevel"
+                    Label="Aktivitätsniveau"
+                    Required="true">
+            <RadioOption Value="@((DailyActivityLevel?)DailyActivityLevel.Sedentary)"
+                         Label="Sitzend (etwa Büroarbeit und kaum Bewegung in der Freizeit)" />
+            <RadioOption Value="@((DailyActivityLevel?)DailyActivityLevel.MostlySedentary)"
+                         Label="Überwiegend sitzend (etwa Büroarbeit mit zeitweiligem Gehen und Stehen)" />
+            <RadioOption Value="@((DailyActivityLevel?)DailyActivityLevel.MostlyStandingOrWalking)"
+                         Label="Überwiegend stehend oder gehend (etwa Verkauf, Service oder Handwerk)" />
+            <RadioOption Value="@((DailyActivityLevel?)DailyActivityLevel.PhysicallyDemanding)"
+                         Label="Körperlich anstrengend (etwa Bau, Landwirtschaft oder Leistungssport)" />
+        </RadioGroup>
+
+        <Button Variant="ButtonVariant.Primary" Type="submit">Speichern</Button>
+    </Form>
+
+    <MeasurementEntries TEntry="DailyActivityLevelEntryDocument"
+                        Entries="_editor!.Entries"
+                        DayOf="entry => entry.Day"
+                        RecordedAtOf="entry => entry.RecordedAt"
+                        Caption="Erfasste Aktivitätsniveaus"
+                        QueryName="activity"
+                        EmptyTitle="Noch kein Aktivitätsniveau erfasst"
+                        EmptyText="Erfasse dein Aktivitätsniveau im Formular. Danach erscheint es hier in der Liste."
+                        Remove="RemoveAsync">
+        <ValueColumn>
+            <DataTableColumn TItem="DailyActivityLevelEntryDocument"
+                             TValue="DailyActivityLevel"
+                             Title="Aktivitätsniveau"
+                             Value="entry => entry.DailyActivityLevel"
+                             Key="level"
+                             Sortable="true">
+                @NameOf(context.DailyActivityLevel)
+            </DataTableColumn>
+        </ValueColumn>
+    </MeasurementEntries>
+</div>
+
+@code {
+    private readonly DailyActivityLevelModel _model = new();
+    private EditContext _editContext = default!;
+    private MeasurementEditor<DailyActivityLevelEntryDocument>? _editor;
+    private DateField? _dayField;
+    private RadioGroup<DailyActivityLevel?>? _levelField;
+
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<DailyActivityLevelEntryDocument> History { get; set; } = [];
+
+    public ValueTask FocusAsync() => _dayField?.FocusAsync() ?? ValueTask.CompletedTask;
+
+    private static string NameOf(DailyActivityLevel level) => level switch
+    {
+        DailyActivityLevel.Sedentary => "Sitzend",
+        DailyActivityLevel.MostlySedentary => "Überwiegend sitzend",
+        DailyActivityLevel.MostlyStandingOrWalking => "Überwiegend stehend oder gehend",
+        DailyActivityLevel.PhysicallyDemanding => "Körperlich anstrengend",
+        _ => throw new ArgumentOutOfRangeException(nameof(level), level, "The daily activity level has no name."),
+    };
+
+    protected override void OnInitialized()
+    {
+        _model.Day = Today;
+        _editContext = new EditContext(_model);
+        _editor = new MeasurementEditor<DailyActivityLevelEntryDocument>(
+            _editContext,
+            History,
+            entry => entry.Day,
+            Toasts,
+            [
+                new(nameof(DailyActivityLevelModel.Day), FocusAsync),
+                new(nameof(DailyActivityLevelModel.DailyActivityLevel), () => _levelField!.FocusAsync()),
+            ]);
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _editor!.FocusPendingAsync().AsTask();
+
+    private Task SaveAsync()
+    {
+        var level = _model.DailyActivityLevel!.Value;
+
+        return _editor!.SaveAsync(cancellationToken => new(
+            Client.RecordDailyActivityLevelAsync(_model.Day!.Value, level, cancellationToken),
+            recorded => new DailyActivityLevelEntryDocument(recorded.Day, level, recorded.RecordedAt)));
+    }
+
+    private async Task<bool> RemoveAsync(DateOnly day)
+    {
+        var removed = await _editor!.RemoveAsync(day, Client.RemoveDailyActivityLevelAsync).ConfigureAwait(true);
+        if (removed)
+        {
+            StateHasChanged();
+        }
+
+        return removed;
+    }
+
+    public void Dispose() => _editor?.Dispose();
+
+    private sealed class DailyActivityLevelModel
+    {
+        [Required(ErrorMessage = MeasurementTexts.MissingDay)]
+        public DateOnly? Day { get; set; }
+
+        [Required(ErrorMessage = "Bitte wähle ein Aktivitätsniveau.")]
+        public DailyActivityLevel? DailyActivityLevel { get; set; }
+    }
+}

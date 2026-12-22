@@ -111,6 +111,16 @@ public sealed class EmptyStateTests : BunitContext
     }
 
     [Fact]
+    public void Hands_out_its_title_as_a_focus_target_that_is_no_tab_stop()
+    {
+        var cut = RenderEmptyState();
+
+        var title = cut.Find(".vs-empty-state__title");
+        Assert.Equal("-1", title.GetAttribute("tabindex"));
+        Assert.Equal(title.GetAttribute("blazor:elementReference"), cut.Instance.TitleElement.Id);
+    }
+
+    [Fact]
     public void Is_not_a_live_region()
     {
         var cut = RenderEmptyState();

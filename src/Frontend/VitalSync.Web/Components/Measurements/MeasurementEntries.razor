@@ -1,0 +1,95 @@
+@typeparam TEntry
+@using System.Globalization
+
+@if (Entries.Count == 0)
+{
+    <EmptyState @ref="_empty" Title="@EmptyTitle" HeadingLevel="2">@EmptyText</EmptyState>
+}
+else
+{
+    <DataTable @ref="_table" TItem="TEntry" Items="Entries" Caption="@Caption" QueryName="@QueryName">
+        <DataTableColumn TItem="TEntry" TValue="DateOnly" Title="Tag" Value="DayOf" Key="day" Sortable="true" />
+        @ValueColumn
+        <DataTableColumn TItem="TEntry" TValue="DateTime" Title="Erfasst am" Value="RecordedAtOf" Format="dd.MM.yyyy, HH:mm" />
+        <DataTableTemplateColumn TItem="TEntry" Title="Aktion">
+            <Button Variant="ButtonVariant.Secondary" OnClick="() => Ask(DayOf(context))">Entfernen<span class="measurement-entries__subject">: @Displayed(DayOf(context))</span></Button>
+        </DataTableTemplateColumn>
+    </DataTable>
+}
+
+<ConfirmDialog Open="_asked is not null"
+               Title="Eintrag entfernen?"
+               ConfirmLabel="Entfernen"
+               ConfirmVariant="ButtonVariant.Critical"
+               OnConfirm="ConfirmAsync"
+               OnCancel="Cancel"
+               CloseFocusTarget="_closeFocusTarget">
+    Der Eintrag vom @(_asked is { } day ? Displayed(day) : "") wird entfernt.
+</ConfirmDialog>
+
+@code {
+    private DataTable<TEntry>? _table;
+    private EmptyState? _empty;
+    private DateOnly? _asked;
+    private bool _removing;
+    private Func<ElementReference>? _closeFocusTarget;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TEntry> Entries { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public Func<TEntry, DateOnly> DayOf { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public Func<TEntry, DateTime> RecordedAtOf { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public RenderFragment ValueColumn { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public string Caption { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string QueryName { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string EmptyTitle { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string EmptyText { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public Func<DateOnly, Task<bool>> Remove { get; set; } = default!;
+
+    private static string Displayed(DateOnly day) => day.ToString("dd.MM.yyyy", CultureInfo.CurrentCulture);
+
+    private void Ask(DateOnly day)
+    {
+        _closeFocusTarget = null;
+        _asked = day;
+    }
+
+    private void Cancel()
+    {
+        _closeFocusTarget = null;
+        _asked = null;
+    }
+
+    private async Task ConfirmAsync()
+    {
+        if (_removing || _asked is not { } day)
+        {
+            return;
+        }
+
+        _removing = true;
+        var removed = await Remove(day).ConfigureAwait(true);
+        _removing = false;
+
+        _closeFocusTarget = removed ? FocusTargetAfterRemoval : null;
+        _asked = null;
+    }
+
+    private ElementReference FocusTargetAfterRemoval() =>
+        Entries.Count > 0 ? _table!.CaptionElement : _empty!.TitleElement;
+}

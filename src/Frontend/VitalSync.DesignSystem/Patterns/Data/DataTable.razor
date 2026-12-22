@@ -25,6 +25,7 @@
     private const string ModulePath = "./_content/VitalSync.DesignSystem/Patterns/Data/DataTable.razor.js";
 
     private readonly List<DataTableColumnBase<TItem>> _columns = [];
+    private readonly List<DataTableColumnBase<TItem>> _collected = [];
     private readonly List<FilterState> _filters = [];
     private readonly Dictionary<string, string> _initialFilters = new(StringComparer.Ordinal);
     private readonly List<string> _initialKeys = [];
@@ -85,6 +86,9 @@
     internal TimeProvider TimeProvider { get; set; } = TimeProvider.System;
 
     internal RenderFragment? EmptyContent => _loading || !_loaded || HasActiveFilter ? RenderEmpty : null;
+
+    public ElementReference CaptionElement => _grid?.CaptionElement
+        ?? throw new InvalidOperationException("A data table's caption exists only once the table has rendered.");
 
     private string CssClass => CssClasses.Merge("vs-data-table", AdditionalAttributes);
 
@@ -254,7 +258,7 @@
     {
         if (_collecting)
         {
-            _columns.Add(column);
+            _collected.Add(column);
         }
     }
 
@@ -276,7 +280,7 @@
 
     private void StartCollecting()
     {
-        _columns.Clear();
+        _collected.Clear();
         _collecting = true;
     }
 
@@ -291,10 +295,13 @@
     {
         _collecting = false;
 
-        if (_columns.Count == 0)
+        if (_collected.Count == 0)
         {
             throw new InvalidOperationException("A data table requires at least one column.");
         }
+
+        _columns.Clear();
+        _columns.AddRange(_collected);
 
         var keys = new HashSet<string>(StringComparer.Ordinal);
 

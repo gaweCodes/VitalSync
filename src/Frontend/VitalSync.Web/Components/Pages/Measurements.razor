@@ -1,0 +1,135 @@
+@page "/measurements"
+@rendermode InteractiveServer
+@implements IDisposable
+@using VitalSync.Bff.Contracts
+@using VitalSync.Web.Measurements
+@inject MeasurementsClient Client
+
+<PageTitle>Messwerte · VitalSync</PageTitle>
+
+<PageHeader Title="Messwerte" />
+
+<div class="measurements">
+    @if (_history is { } history)
+    {
+        <Tabs Label="Messwerte" @bind-Active="_activeTab">
+            <Tab Key="@WeightTab" Title="Gewicht">
+                <BodyWeights @ref="_bodyWeights" Today="history.Today" History="history.BodyWeights" />
+            </Tab>
+            <Tab Key="@HeightTab" Title="Grösse">
+                <Heights @ref="_heights" Today="history.Today" History="history.Heights" />
+            </Tab>
+            <Tab Key="@ActivityTab" Title="Aktivität">
+                <DailyActivityLevels @ref="_dailyActivityLevels" Today="history.Today" History="history.DailyActivityLevels" />
+            </Tab>
+        </Tabs>
+    }
+    else if (_failed)
+    {
+        <Alert @ref="_failure"
+               Variant="AlertVariant.Critical"
+               Title="Messwerte nicht geladen"
+               HeadingLevel="2"
+               Announce="true">
+            <ChildContent>Deine Messwerte sind gerade nicht erreichbar.</ChildContent>
+            <Action>
+                <Button Variant="ButtonVariant.Secondary" Loading="_retrying" OnClick="RetryAsync">Erneut versuchen</Button>
+            </Action>
+        </Alert>
+    }
+    else
+    {
+        <Spinner Label="@LoadingLabel" />
+    }
+</div>
+
+@code {
+    private const string LoadingLabel = "Messwerte werden geladen\u00A0…";
+    private const string WeightTab = "weight";
+    private const string HeightTab = "height";
+    private const string ActivityTab = "activity";
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private MeasurementHistoryDocument? _history;
+    private string? _activeTab;
+    private Alert? _failure;
+    private BodyWeights? _bodyWeights;
+    private Heights? _heights;
+    private DailyActivityLevels? _dailyActivityLevels;
+    private bool _failed;
+    private bool _retrying;
+    private bool _focusAfterRetry;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await LoadAsync().ConfigureAwait(true);
+            return;
+        }
+
+        if (!_focusAfterRetry)
+        {
+            return;
+        }
+
+        if (_history is null)
+        {
+            _focusAfterRetry = false;
+            await _failure!.FocusAsync().ConfigureAwait(true);
+            return;
+        }
+
+        if (_activeTab is not null)
+        {
+            _focusAfterRetry = false;
+            await FocusActiveTabAsync().ConfigureAwait(true);
+        }
+    }
+
+    private ValueTask FocusActiveTabAsync() => _activeTab switch
+    {
+        HeightTab => _heights!.FocusAsync(),
+        ActivityTab => _dailyActivityLevels!.FocusAsync(),
+        _ => _bodyWeights!.FocusAsync(),
+    };
+
+    private async Task RetryAsync()
+    {
+        _retrying = true;
+        StateHasChanged();
+        await LoadAsync().ConfigureAwait(true);
+        _retrying = false;
+        _focusAfterRetry = true;
+    }
+
+    private async Task LoadAsync()
+    {
+        MeasurementsReading reading;
+        try
+        {
+            reading = await Client.ReadAsync(_lifetime.Token).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (reading is MeasurementsReading.Found found)
+        {
+            _history = found.History;
+        }
+        else
+        {
+            _failed = true;
+        }
+
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

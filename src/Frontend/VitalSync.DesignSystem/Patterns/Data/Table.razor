@@ -62,6 +62,8 @@
 
     private protected virtual string? HeaderSort(int index) => null;
 
+    internal ElementReference CaptionElement => _caption;
+
     internal ValueTask FocusCaptionAsync() => _caption.FocusAsync();
 
     protected override void OnParametersSet()

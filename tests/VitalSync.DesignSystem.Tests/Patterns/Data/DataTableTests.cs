@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using VitalSync.DesignSystem.Accessibility;
 using VitalSync.DesignSystem.Patterns.Data;
+using VitalSync.DesignSystem.Patterns.Navigation;
 using Food = VitalSync.DesignSystem.Tests.Patterns.Data.DataTableTestHost.Food;
 
 namespace VitalSync.DesignSystem.Tests.Patterns.Data;
@@ -428,6 +429,19 @@ public sealed class DataTableTests : BunitContext
     }
 
     [Fact]
+    public async Task Hands_out_the_current_caption_so_a_page_can_return_focus_to_it()
+    {
+        var cut = RenderTable(items: Many(60));
+        var table = cut.FindComponent<DataTable<Food>>().Instance;
+
+        Assert.Equal(cut.Find("caption").GetAttribute("blazor:elementReference"), table.CaptionElement.Id);
+
+        await table.GoToPage(2);
+
+        Assert.Equal(cut.Find("caption").GetAttribute("blazor:elementReference"), table.CaptionElement.Id);
+    }
+
+    [Fact]
     public void Filtering_returns_to_the_first_page()
     {
         Services.GetRequiredService<NavigationManager>().NavigateTo("?essen.page=2");
@@ -587,6 +601,37 @@ public sealed class DataTableTests : BunitContext
                 .Add(p => p.Value, food => food.Energy > 0)
                 .Add(p => p.Key, "bekannt")
                 .Add(p => p.Filterable, true))));
+    }
+
+    [Fact]
+    public void Shows_its_rows_inside_a_component_that_renders_again_while_the_table_is_built()
+    {
+        JSInterop.SetupModule("./_content/VitalSync.DesignSystem/Patterns/Navigation/Tabs.razor.js").Mode =
+            JSRuntimeMode.Loose;
+
+        var cut = Render<Tabs>(tabs => tabs
+            .Add(p => p.Label, "Ansichten")
+            .Add(p => p.ChildContent, builder =>
+            {
+                builder.OpenComponent<Tab>(0);
+                builder.AddComponentParameter(1, nameof(Tab.Key), "tabelle");
+                builder.AddComponentParameter(2, nameof(Tab.Title), "Tabelle");
+                builder.AddComponentParameter(3, nameof(Tab.ChildContent), (RenderFragment)(content =>
+                {
+                    content.OpenComponent<DataTableTestHost>(0);
+                    content.AddComponentParameter(1, nameof(DataTableTestHost.Items), Foods);
+                    content.CloseComponent();
+                }));
+                builder.CloseComponent();
+                builder.OpenComponent<Tab>(4);
+                builder.AddComponentParameter(5, nameof(Tab.Key), "notiz");
+                builder.AddComponentParameter(6, nameof(Tab.Title), "Notiz");
+                builder.AddComponentParameter(7, nameof(Tab.ChildContent), (RenderFragment)(content =>
+                    content.AddContent(0, "Notiz")));
+                builder.CloseComponent();
+            }));
+
+        Assert.Equal(Foods.Length, cut.FindAll("tbody tr").Count);
     }
 
     private static Food[] Many(int count) =>

@@ -1,0 +1,113 @@
+@using System.ComponentModel.DataAnnotations
+@using VitalSync.Bff.Contracts
+@using VitalSync.Web.Measurements
+@implements IDisposable
+@inject MeasurementsClient Client
+@inject ToastService Toasts
+
+<div class="measurement-tab">
+    <Form EditContext="_editContext" OnValidSubmit="SaveAsync">
+        <DataAnnotationsValidator />
+
+        <DateField @ref="_dayField"
+                   @bind-Value="_model.Day"
+                   Label="Tag"
+                   Required="true"
+                   HelperText="@MeasurementTexts.Replaces" />
+
+        <Input @ref="_centimetresField"
+               TValue="int?"
+               @bind-Value="_model.Centimetres"
+               Label="Grösse"
+               Required="true"
+               inputmode="numeric">
+            <Suffix>cm</Suffix>
+        </Input>
+
+        <Button Variant="ButtonVariant.Primary" Type="submit">Speichern</Button>
+    </Form>
+
+    <MeasurementEntries TEntry="HeightEntryDocument"
+                        Entries="_editor!.Entries"
+                        DayOf="entry => entry.Day"
+                        RecordedAtOf="entry => entry.RecordedAt"
+                        Caption="Erfasste Grössen"
+                        QueryName="heights"
+                        EmptyTitle="Noch keine Grösse erfasst"
+                        EmptyText="Erfasse deine Grösse im Formular. Danach erscheint sie hier in der Liste."
+                        Remove="RemoveAsync">
+        <ValueColumn>
+            <DataTableColumn TItem="HeightEntryDocument"
+                             TValue="int"
+                             Title="Grösse in cm"
+                             Value="entry => entry.Centimetres"
+                             Key="centimetres"
+                             Sortable="true"
+                             Format="0" />
+        </ValueColumn>
+    </MeasurementEntries>
+</div>
+
+@code {
+    private readonly HeightModel _model = new();
+    private EditContext _editContext = default!;
+    private MeasurementEditor<HeightEntryDocument>? _editor;
+    private DateField? _dayField;
+    private Input<int?>? _centimetresField;
+
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<HeightEntryDocument> History { get; set; } = [];
+
+    public ValueTask FocusAsync() => _dayField?.FocusAsync() ?? ValueTask.CompletedTask;
+
+    protected override void OnInitialized()
+    {
+        _model.Day = Today;
+        _editContext = new EditContext(_model);
+        _editor = new MeasurementEditor<HeightEntryDocument>(
+            _editContext,
+            History,
+            entry => entry.Day,
+            Toasts,
+            [
+                new(nameof(HeightModel.Day), FocusAsync),
+                new(nameof(HeightModel.Centimetres), () => _centimetresField!.FocusAsync()),
+            ]);
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _editor!.FocusPendingAsync().AsTask();
+
+    private Task SaveAsync()
+    {
+        var centimetres = _model.Centimetres!.Value;
+
+        return _editor!.SaveAsync(cancellationToken => new(
+            Client.RecordHeightAsync(_model.Day!.Value, centimetres, cancellationToken),
+            recorded => new HeightEntryDocument(recorded.Day, centimetres, recorded.RecordedAt)));
+    }
+
+    private async Task<bool> RemoveAsync(DateOnly day)
+    {
+        var removed = await _editor!.RemoveAsync(day, Client.RemoveHeightAsync).ConfigureAwait(true);
+        if (removed)
+        {
+            StateHasChanged();
+        }
+
+        return removed;
+    }
+
+    public void Dispose() => _editor?.Dispose();
+
+    private sealed class HeightModel
+    {
+        [Required(ErrorMessage = MeasurementTexts.MissingDay)]
+        public DateOnly? Day { get; set; }
+
+        [Required(ErrorMessage = "Bitte gib deine Grösse ein.")]
+        public int? Centimetres { get; set; }
+    }
+}

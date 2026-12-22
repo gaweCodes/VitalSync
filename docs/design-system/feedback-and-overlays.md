@@ -319,6 +319,12 @@ zoom (1.4.10). Long words break rather than overflowing in a narrow column.
 **Nothing is announced.** The empty state is part of the page's content when the page loads and is
 found by reading and by heading navigation, like the rest of it. It carries no live-region role.
 
+**A focus target when the last entry goes.** When the page removes the last entry and shows the
+empty state instead, the element that had focus is gone. The title takes `tabindex="-1"`, and
+`TitleElement` hands it out, so the page can name it as the target — a
+[`ConfirmDialog`](#dialog)'s `CloseFocusTarget`, for instance. A screen reader then reads at once
+that nothing is left, and Tab continues from there. The title stays out of the tab order.
+
 **How it is used.** `Title`, `HeadingLevel` (2 to 6) and the text as `ChildContent` are mandatory;
 a blank title, a missing text or a level outside that range throws. `Icon` takes a
 `SystemIconName`, and the single action is passed as `Action`. Further attributes, including

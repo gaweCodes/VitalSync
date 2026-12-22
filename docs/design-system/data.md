@@ -182,6 +182,12 @@ optional. There are two kinds of column, both with a mandatory `Title` and an op
 - **`DataTableTemplateColumn`** shows only a template — a link, a button, a badge — and neither
   sorts nor filters.
 
+**Focus after a row is gone.** When a button in a row removes that row, the element that had focus
+disappears with it. `CaptionElement` hands out the current caption, so the page can name it as
+the target, for instance as a [`ConfirmDialog`](./feedback-and-overlays.md#dialog)'s
+`CloseFocusTarget`. It is read when it is needed, not kept, because the caption becomes a new
+element whenever its text changes; before the table has rendered, reading it throws.
+
 **Script.** One JavaScript module catches clicks on the page and reset links and writes the state
 into the address. The table's own module still handles the scroll area.
 
