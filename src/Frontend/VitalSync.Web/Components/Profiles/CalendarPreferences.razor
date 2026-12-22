@@ -1,0 +1,302 @@
+@using System.ComponentModel.DataAnnotations
+@using VitalSync.Bff.Contracts
+@using VitalSync.Web.Preferences
+@implements IDisposable
+@inject PreferencesClient Preferences
+@inject IJSRuntime JS
+@inject TimeProvider Time
+@inject ToastService Toasts
+
+<section class="calendar-preferences" aria-labelledby="calendar-preferences-heading">
+    <h2 @ref="_heading" id="calendar-preferences-heading" class="calendar-preferences__heading" tabindex="-1">Kalender</h2>
+
+    @if (_editContext is not null)
+    {
+        <Form EditContext="_editContext" OnValidSubmit="SaveAsync">
+            <DataAnnotationsValidator />
+
+            <Combobox @ref="_timeZoneField"
+                      TValue="string"
+                      @bind-Value="_model.TimeZone"
+                      Label="Zeitzone"
+                      HelperText="Suche nach Stadt oder Region, zum Beispiel «Zürich»."
+                      Required="true"
+                      MatchCountText="TimeZoneMatches">
+                @foreach (var zone in _timeZones)
+                {
+                    <ComboboxOption @key="zone.Id" Value="zone.Id" Label="@TimeZoneLabel.For(zone.Id)" SearchTerms="zone.Aliases" />
+                }
+            </Combobox>
+
+            @if (DeviceTimeZoneDiffers)
+            {
+                <Alert Variant="AlertVariant.Info" Title="Zeitzone deines Geräts" HeadingLevel="3">
+                    <ChildContent>Dein Gerät verwendet die Zeitzone @TimeZoneLabel.For(_deviceTimeZone!).</ChildContent>
+                    <Action>
+                        <Button Variant="ButtonVariant.Secondary" OnClick="TakeDeviceTimeZone">Übernehmen</Button>
+                    </Action>
+                </Alert>
+            }
+
+            <RadioGroup @ref="_firstDayOfWeekField"
+                        TValue="FirstDayOfWeek"
+                        @bind-Value="_model.FirstDayOfWeek"
+                        Label="Erster Wochentag">
+                <RadioOption Value="FirstDayOfWeek.Monday" Label="Montag" />
+                <RadioOption Value="FirstDayOfWeek.Tuesday" Label="Dienstag" />
+                <RadioOption Value="FirstDayOfWeek.Wednesday" Label="Mittwoch" />
+                <RadioOption Value="FirstDayOfWeek.Thursday" Label="Donnerstag" />
+                <RadioOption Value="FirstDayOfWeek.Friday" Label="Freitag" />
+                <RadioOption Value="FirstDayOfWeek.Saturday" Label="Samstag" />
+                <RadioOption Value="FirstDayOfWeek.Sunday" Label="Sonntag" />
+            </RadioGroup>
+
+            <Button Variant="ButtonVariant.Primary" Type="submit">Speichern</Button>
+        </Form>
+    }
+    else if (_failed)
+    {
+        <Alert @ref="_failure"
+               Variant="AlertVariant.Critical"
+               Title="Kalender nicht geladen"
+               HeadingLevel="3"
+               Announce="true">
+            <ChildContent>Deine Kalendereinstellungen sind gerade nicht erreichbar.</ChildContent>
+            <Action>
+                <Button Variant="ButtonVariant.Secondary" Loading="_retrying" OnClick="RetryAsync">Erneut versuchen</Button>
+            </Action>
+        </Alert>
+    }
+    else
+    {
+        <Spinner Label="@LoadingLabel" />
+    }
+</section>
+
+@code {
+    private const string LoadingLabel = "Kalender wird geladen\u00A0…";
+    private const string RejectedInput = "Bitte Eingabe prüfen";
+    private const string TimeZoneModulePath = "./time-zone.js";
+
+    private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly CalendarPreferencesModel _model = new();
+    private IReadOnlyList<TimeZoneDocument> _timeZones = [];
+    private string? _deviceTimeZone;
+    private EditContext? _editContext;
+    private ValidationMessageStore? _serverErrors;
+    private ElementReference _heading;
+    private Alert? _failure;
+    private Combobox<string>? _timeZoneField;
+    private RadioGroup<FirstDayOfWeek>? _firstDayOfWeekField;
+    private bool _failed;
+    private bool _retrying;
+    private Func<ValueTask>? _pendingFocus;
+
+    private bool DeviceTimeZoneDiffers =>
+        _deviceTimeZone is not null && !string.Equals(_deviceTimeZone, _model.TimeZone, StringComparison.Ordinal);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await LoadAsync().ConfigureAwait(true);
+            return;
+        }
+
+        if (_pendingFocus is { } focus)
+        {
+            _pendingFocus = null;
+            await focus().ConfigureAwait(true);
+        }
+    }
+
+    private async Task RetryAsync()
+    {
+        _retrying = true;
+        StateHasChanged();
+        await LoadAsync().ConfigureAwait(true);
+        _retrying = false;
+        _pendingFocus = _editContext is not null ? () => _heading.FocusAsync() : () => _failure!.FocusAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        PreferencesReading reading;
+        string? deviceTimeZone;
+        try
+        {
+            reading = await ReadPatientlyAsync(_lifetime.Token).ConfigureAwait(true);
+            deviceTimeZone = reading is PreferencesReading.Found ? await ReadDeviceTimeZoneAsync().ConfigureAwait(true) : null;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (reading is PreferencesReading.Found found)
+        {
+            Show(found.Preferences, found.TimeZones, deviceTimeZone);
+        }
+        else
+        {
+            _failed = true;
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task<PreferencesReading> ReadPatientlyAsync(CancellationToken cancellationToken)
+    {
+        var deadline = Time.GetUtcNow() + Patience;
+
+        while (true)
+        {
+            var reading = await Preferences.ReadAsync(cancellationToken).ConfigureAwait(true);
+            if (reading is not PreferencesReading.Missing || Time.GetUtcNow() + RetryInterval > deadline)
+            {
+                return reading;
+            }
+
+            await Task.Delay(RetryInterval, Time, cancellationToken).ConfigureAwait(true);
+        }
+    }
+
+    private async Task<string?> ReadDeviceTimeZoneAsync()
+    {
+        try
+        {
+            var module = await JS.InvokeAsync<IJSObjectReference>("import", _lifetime.Token, TimeZoneModulePath).ConfigureAwait(true);
+            try
+            {
+                return await module.InvokeAsync<string?>("deviceTimeZone", _lifetime.Token).ConfigureAwait(true);
+            }
+            finally
+            {
+                await module.DisposeAsync().ConfigureAwait(true);
+            }
+        }
+        catch (JSException)
+        {
+            return null;
+        }
+        catch (JSDisconnectedException)
+        {
+            return null;
+        }
+    }
+
+    private void Show(PreferencesDocument preferences, IReadOnlyList<TimeZoneDocument> timeZones, string? deviceTimeZone)
+    {
+        _timeZones = timeZones;
+        _deviceTimeZone = Canonical(deviceTimeZone);
+        _model.TimeZone = preferences.TimeZone;
+        _model.FirstDayOfWeek = preferences.FirstDayOfWeek ?? FirstDayOfWeek.Monday;
+
+        _editContext = new EditContext(_model);
+        _serverErrors = new ValidationMessageStore(_editContext);
+        _editContext.OnFieldChanged += ForgetServerError;
+        _editContext.OnValidationRequested += ForgetServerErrors;
+    }
+
+    private string? Canonical(string? deviceTimeZone) =>
+        deviceTimeZone is null
+            ? null
+            : _timeZones.FirstOrDefault(zone =>
+                string.Equals(zone.Id, deviceTimeZone, StringComparison.OrdinalIgnoreCase)
+                || zone.Aliases.Contains(deviceTimeZone, StringComparer.OrdinalIgnoreCase))?.Id;
+
+    private void TakeDeviceTimeZone()
+    {
+        _model.TimeZone = _deviceTimeZone;
+        _editContext!.NotifyFieldChanged(new FieldIdentifier(_model, nameof(CalendarPreferencesModel.TimeZone)));
+        _pendingFocus = () => _timeZoneField!.FocusAsync();
+    }
+
+    private async Task SaveAsync()
+    {
+        var preferences = new PreferencesDocument(_model.TimeZone!, _model.FirstDayOfWeek);
+
+        PreferencesChange change;
+        try
+        {
+            change = await Preferences.ChangeAsync(preferences, _lifetime.Token).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+            return;
+        }
+
+        switch (change)
+        {
+            case PreferencesChange.Saved:
+                Toasts.ShowSuccess("Kalender gespeichert", "Deine Kalendereinstellungen sind gespeichert.");
+                break;
+            case PreferencesChange.Rejected rejected when MarkRejected(rejected.Fields) is { } firstRejected:
+                _pendingFocus = firstRejected;
+                break;
+            default:
+                Toasts.ShowCritical("Speichern fehlgeschlagen", "Deine Angaben sind nicht gespeichert. Versuche es noch einmal.");
+                break;
+        }
+    }
+
+    private Func<ValueTask>? MarkRejected(IReadOnlyList<string> fields)
+    {
+        (string Name, Func<ValueTask> Focus)[] candidates =
+        [
+            (nameof(CalendarPreferencesModel.TimeZone), () => _timeZoneField!.FocusAsync()),
+            (nameof(CalendarPreferencesModel.FirstDayOfWeek), () => _firstDayOfWeekField!.FocusAsync()),
+        ];
+
+        Func<ValueTask>? first = null;
+        foreach (var (name, focus) in candidates)
+        {
+            if (fields.Contains(name, StringComparer.OrdinalIgnoreCase))
+            {
+                _serverErrors!.Add(new FieldIdentifier(_model, name), RejectedInput);
+                first ??= focus;
+            }
+        }
+
+        if (first is not null)
+        {
+            _editContext!.NotifyValidationStateChanged();
+        }
+
+        return first;
+    }
+
+    private static string TimeZoneMatches(int count) => count switch
+    {
+        0 => "Keine Zeitzone gefunden",
+        1 => "1 Zeitzone gefunden",
+        _ => $"{count} Zeitzonen gefunden",
+    };
+
+    private void ForgetServerError(object? sender, FieldChangedEventArgs e) => _serverErrors!.Clear(e.FieldIdentifier);
+
+    private void ForgetServerErrors(object? sender, ValidationRequestedEventArgs e) => _serverErrors!.Clear();
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+
+        if (_editContext is not null)
+        {
+            _editContext.OnFieldChanged -= ForgetServerError;
+            _editContext.OnValidationRequested -= ForgetServerErrors;
+        }
+    }
+
+    private sealed class CalendarPreferencesModel
+    {
+        [Required(ErrorMessage = "Bitte wähle eine Zeitzone aus.")]
+        public string? TimeZone { get; set; }
+
+        public FirstDayOfWeek FirstDayOfWeek { get; set; }
+    }
+}

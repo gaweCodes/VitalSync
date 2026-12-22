@@ -1,0 +1,17 @@
+.calendar-preferences {
+    margin-block-end: var(--space-8);
+}
+
+.calendar-preferences__heading {
+    margin: 0 0 var(--space-4);
+    font-size: var(--font-size-300);
+    font-weight: var(--font-weight-semibold);
+    line-height: var(--line-height-tight);
+}
+
+.calendar-preferences ::deep form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    align-items: flex-start;
+}

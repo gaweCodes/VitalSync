@@ -431,7 +431,8 @@ scrolls the active option into view.
 that is exactly the label of an option, ignoring case and surrounding spaces, chooses that option.
 Any other text is reported on leaving as an error naming the label, and the bound value stays as it
 was; an empty field binds `null` for a nullable type. A wrong entry is therefore never stored, and
-the user sees what they typed next to the error.
+the user sees what they typed next to the error. When the page then sets a new value from outside,
+such as a suggested zone, the field shows that value's label and the error goes away.
 
 **The count is announced after a pause.** How many options match is spoken through the
 [live announcer](./feedback-and-overlays.md#live-announcer) 1.4 seconds after the last keystroke, as GOV.UK's

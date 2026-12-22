@@ -366,6 +366,21 @@ public sealed class ComboboxTests : BunitContext
     }
 
     [Fact]
+    public void A_value_set_from_outside_replaces_unknown_text_and_its_error()
+    {
+        var (cut, model, editContext) = RenderDefault("Europe/Berlin");
+        cut.Find("input").Input("Mars");
+        cut.Find("input").Blur();
+
+        model.TimeZone = "Asia/Kolkata";
+        cut.Render(parameters => parameters.Add(p => p.Value, model.TimeZone));
+
+        Assert.Equal("Asia/Kolkata", cut.Find("input").GetAttribute("value"));
+        Assert.Empty(editContext.GetValidationMessages());
+        Assert.Equal("false", cut.Find("input").GetAttribute("aria-invalid"));
+    }
+
+    [Fact]
     public void Leaving_with_an_empty_field_clears_the_value()
     {
         var (cut, model, editContext) = RenderDefault("Europe/Berlin");

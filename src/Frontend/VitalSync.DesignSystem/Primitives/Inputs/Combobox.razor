@@ -118,6 +118,8 @@
     private CancellationTokenSource? _announcement;
     private Task<IJSObjectReference>? _module;
     private bool _disposed;
+    private TValue? _valueFromParent;
+    private bool _hasValueFromParent;
 
     [Parameter, EditorRequired]
     public string Label { get; set; } = "";
@@ -189,6 +191,15 @@
     protected override void OnParametersSet()
     {
         base.OnParametersSet();
+
+        var valueChanged = _hasValueFromParent && !EqualityComparer<TValue>.Default.Equals(Value, _valueFromParent);
+        _valueFromParent = Value;
+        _hasValueFromParent = true;
+
+        if (valueChanged && _text is null && FormatValueAsString(Value) is var formatted && CurrentValueAsString != formatted)
+        {
+            CurrentValueAsString = formatted;
+        }
 
         if (Disabled)
         {
