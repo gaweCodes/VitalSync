@@ -14,6 +14,12 @@ erased from the running system survives in a backup for at most 30 days. The age
 timestamp in the folder name. The script runs every night, as described under
 [The schedule](#the-schedule).
 
+The dumps are uncompressed. The server copies the newest backups offsite with restic, which
+compresses and deduplicates them itself. In a compressed dump far more changes from night to night
+than the rows that did, so restic would store almost every dump in full. In return, the dumps in the
+backup folders take several times the space. Backups with compressed dumps, as older ones have, are
+checked and restored the same way.
+
 Right after the data, the key store `vitalsync-keys` is backed up the same way into a folder
 `vitalsync-keys-<timestamp>` below `-KeyDestination`, and those backups are removed after 7 days.
 `-KeyDestination` is required and must neither be the folder of `-Destination` nor lie in or around

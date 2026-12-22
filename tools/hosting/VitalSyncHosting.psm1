@@ -235,7 +235,7 @@ function Save-Backup {
         foreach ($database in $Databases) {
             Write-Host "Dumping $database"
             $file = "$inContainer/$database.dump"
-            Invoke-InPostgres -Container $Container -Command "pg_dump -U postgres --format=custom --file '$file' --dbname '$database'" | Out-Null
+            Invoke-InPostgres -Container $Container -Command "pg_dump -U postgres --format=custom --compress=0 --file '$file' --dbname '$database'" | Out-Null
             Invoke-InPostgres -Container $Container -Command "pg_restore --list '$file' > /dev/null" | Out-Null
         }
 

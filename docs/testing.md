@@ -272,6 +272,11 @@ Creating a context's databases is tested against a real PostgreSQL in a containe
 databases are created, existing ones are left in place, and a name that needs quoting comes out
 exactly as given.
 
+The backup and restore scripts are tested against a PostgreSQL in a throwaway Compose project: the
+dumps of the data and of the key store have to be uncompressed, and a backup has to pass the restore
+script's check, as does an older one whose dumps are compressed. These tests need Docker and
+PowerShell 7.
+
 ## Continuous integration
 
 One workflow, `.github/workflows/build.yml`, builds and tests: on GitHub's own machines for every

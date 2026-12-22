@@ -256,11 +256,20 @@ before it counts.**
 - **What** — one dump per database, the server's roles, and a manifest listing every database and
   its table counts. Each dump is read back once before it is kept, and an interrupted run never
   leaves something that looks like a backup.
+- **Uncompressed** — the dumps are not compressed, because a compressed dump differs from the
+  previous night's far beyond the rows that changed, and the offsite copy could hardly deduplicate
+  them. The dumps on the system SSD are several times larger in return.
 - **Where** — in a folder outside the Docker volumes, on the server's system SSD while the volumes
   lie on its data SSD, so losing a volume or the data SSD does not lose its backups.
 - **How long** — a backup is removed once it is older than 30 days, regardless of how many backups
   exist. Personal data that was [erased](./patterns.md#erasing-personal-data) therefore survives in
-  a backup for at most 30 days.
+  a backup for at most 30 days, in the offsite copy as well.
+- **Offsite** — every night the server uploads the newest data backup with restic to Backblaze B2.
+  restic compresses and deduplicates the dumps itself and keeps each backup for 23 days. B2 keeps
+  what restic deletes as a hidden version for another 7 days, and the two together are the same 30
+  days as on the server, so neither may be lengthened without shortening the other. The backups of
+  the key store and of OpenBao go to repositories of their own, where restic keeps them for 7 days.
+  The offsite copy is part of the server's own setup, not of this repository.
 - **Dead letters** — a message that keeps failing is kept as a dead letter in its service's
   database, with its full payload. Thessera removes a dead letter once it is 30 days old, so
   personal data in it lives no longer than in a backup. The dead-letter endpoint reports it until

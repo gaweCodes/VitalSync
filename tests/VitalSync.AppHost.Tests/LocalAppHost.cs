@@ -21,10 +21,9 @@ public sealed class LocalAppHost : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        var dockerUnavailable = await DockerUnavailableReasonAsync();
-        if (dockerUnavailable is not null && Environment.GetEnvironmentVariable(RequireContainersVariable) != "1")
+        SkipReason = await ContainersSkipReasonAsync();
+        if (SkipReason is not null)
         {
-            SkipReason = dockerUnavailable;
             return;
         }
 
@@ -48,6 +47,9 @@ public sealed class LocalAppHost : IAsyncLifetime
             await _app.DisposeAsync();
         }
     }
+
+    internal static async Task<string?> ContainersSkipReasonAsync() =>
+        Environment.GetEnvironmentVariable(RequireContainersVariable) == "1" ? null : await DockerUnavailableReasonAsync();
 
     private static void WithoutDataVolumes(IDistributedApplicationTestingBuilder builder)
     {
