@@ -260,10 +260,13 @@ What the published file cannot show is whether the composed system starts. A sec
 runs the AppHost as during development, in containers that keep no data: People's migration worker
 has to exit successfully, and People's service has to become healthy after it. A test of the same
 running system then changes the profile through the BFF's REST endpoint and reads it back, so the
-whole path from the BFF over gRPC into People's write and read databases is covered. A person is
+whole path from the BFF over gRPC into People's write and read databases is covered. A further test
+does the same with the preferences: it reads the current ones, picks another time zone from the list
+the BFF serves and another first day of the week, so the reading proves the change rather than the
+defaults, and reads until both are visible. A person is
 created asynchronously after the first sign-in and a profile is read from the read database, so the
-test repeats the change while the person is not found yet and the reading until the change is
-visible. Both tests share one running system. They need Docker and
+tests repeat the change while the person is not found yet and the reading until the change is
+visible. All of them share one running system. They need Docker and
 a trusted ASP.NET development certificate, because the AppHost checks the services' health over
 HTTPS. The CI workflow creates and trusts it before the tests run, and fails if it is still not
 trusted.
