@@ -178,9 +178,10 @@ in the service. The tests cover:
 ## The frontend
 
 The frontend's tests render a page section with bUnit and answer its calls to the BFF from a fake
-HTTP handler, with a fake clock for everything that waits. Whether the frontend reaches the BFF is not
-tested automatically; the test of the running system starts at the BFF. The tests of the profile's
-personal details and its calendar section cover:
+HTTP handler, with a fake clock for everything that waits. A page that catches up with an answer is
+waited for up to ten seconds, since a busy build machine can take longer than bUnit's one second.
+Whether the frontend reaches the BFF is not tested automatically; the test of the running system
+starts at the BFF. The tests of the profile's personal details and its calendar section cover:
 
 - **Loading** — the stored values are shown, values that are not there yet are asked for again
   each second for a few seconds, and only then, or at once on any other failure, a message with a

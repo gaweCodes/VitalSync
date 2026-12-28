@@ -45,7 +45,7 @@ public sealed class PersonRebuildTests(PeopleService service)
         await service.SendAsync(new ChangeProfileCommand(personId, "Rita Rebuild", new DateOnly(1985, 2, 3), BiologicalSex.Female));
         await service.SendAsync(new SetPreferencesCommand(personId, "Asia/Tokyo", DayOfWeek.Saturday));
         await service.WaitUntilAsync(new GetProfileQuery(personId), view => view.DisplayName == "Rita Rebuild");
-        await service.WaitUntilAsync(new GetPreferencesQuery(personId), view => view.TimeZone == "Asia/Tokyo");
+        await service.WaitUntilAsync(new GetPreferencesQuery(personId), view => view.TimeZone == "Asia/Tokyo" && view.FirstDayOfWeek == DayOfWeek.Saturday);
         await service.ReadAsync(context => context.Profiles
             .Where(row => row.PersonId == personId.Value)
             .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.DisplayName, "Verfaelscht"), TestContext.Current.CancellationToken));

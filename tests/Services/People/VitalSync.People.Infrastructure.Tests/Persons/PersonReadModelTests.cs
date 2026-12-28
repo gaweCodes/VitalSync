@@ -53,10 +53,9 @@ public sealed class PersonReadModelTests(PeopleService service)
         var set = await service.SendAsync(new SetPreferencesCommand(personId, "America/New_York", DayOfWeek.Sunday));
 
         Assert.True(set.IsSuccess);
-        var preferences = await service.WaitUntilAsync(
+        await service.WaitUntilAsync(
             new GetPreferencesQuery(personId),
-            view => view.TimeZone == "America/New_York");
-        Assert.Equal(DayOfWeek.Sunday, preferences.FirstDayOfWeek);
+            view => view.TimeZone == "America/New_York" && view.FirstDayOfWeek == DayOfWeek.Sunday);
         using var scope = service.Services.CreateScope();
         var timeZones = scope.ServiceProvider.GetRequiredService<IPersonTimeZones>();
         Assert.Equal("America/New_York", await timeZones.FindAsync(personId, TestContext.Current.CancellationToken));
