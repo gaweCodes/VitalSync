@@ -3,7 +3,8 @@
 This file is the single entry point for both Claude Code and the GitHub Copilot app, whichever
 model the latter runs. Keep every assistant instruction here: do not add
 `.github/copilot-instructions.md` or any other instruction file alongside it — the Copilot app reads
-this file too and would load the guidance twice.
+this file too and would load the guidance twice. The one exception is a procedure with several
+steps: it becomes a skill under `.claude/skills/`, which both load only when it is needed.
 
 ## What VitalSync is
 
@@ -133,7 +134,7 @@ code, in issues or anywhere else. Describe what VitalSync relies on in its own w
 When a change affects architecture, update the affected document under `docs/`. Check the `*.md`
 files your change affects — including this one, `.claude/CLAUDE.md`, whenever you find a gap or an
 ambiguity in the guidance here, or a change makes something in it stale. A new assistant instruction
-goes into this file, never into a new one.
+goes into this file or, for a procedure, into a skill, never into another new file.
 
 ## Testing
 
