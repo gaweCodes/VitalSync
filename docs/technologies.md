@@ -29,7 +29,8 @@ indirectly.
 
 **Dependabot** proposes updates daily as pull requests, configured in `.github/dependabot.yml`, for
 the SDK in `global.json`, the packages in `Directory.Packages.props`, the `dotnet-ef` tool in
-`.config/dotnet-tools.json` and the GitHub Actions. Nothing is merged without review. Dependabot
+`.config/dotnet-tools.json` and the GitHub Actions. An update is merged only once all its checks are
+green, and one that fails is never merged unseen. Dependabot
 alerts and security updates are enabled for the repository as well: a known vulnerability in a
 dependency raises an alert and, independently of the schedule, a pull request to the lowest fixed
 version. The configuration encodes two rules:

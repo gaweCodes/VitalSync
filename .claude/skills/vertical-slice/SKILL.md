@@ -1,7 +1,7 @@
 ---
 name: vertical-slice
-description: Build a feature of a bounded context (People, Nutrition, Fitness, HealthAnalytics) through all layers, one step at a time - domain, application, infrastructure, gRPC, BFF, Blazor page, end-to-end test, docs. Use when a new use case is added or an existing slice is continued.
-argument-hint: "<Context> <feature> [step number]"
+description: Build a feature of a bounded context (People, Nutrition, Fitness, HealthAnalytics) through all layers, one step at a time - domain, application, infrastructure, gRPC, BFF, Blazor page, end-to-end test, docs. Use when a new use case is added, an existing slice is continued, or the user asks how far a context is.
+argument-hint: "<Context> [feature] [step number]"
 ---
 
 # Vertical slice
@@ -18,6 +18,30 @@ the context has a slice of its own already, take that as the reference instead o
 A path that starts with a layer name is meant below `src/Services/People/VitalSync.People.<Layer>/`;
 one that starts with `<Layer>.Tests` below `tests/Services/People/VitalSync.People.<Layer>.Tests/`.
 The same paths with the new context's name are the targets.
+
+## Without a feature: how far is the context?
+
+Build nothing. Find out where each use case stands, answer and stop.
+
+1. Run this with the context's name. It lists every command and query and who sends it:
+
+```bash
+context=People
+base=src/Services/$context/VitalSync.$context
+for file in $(git ls-files "$base.Application" | grep -E '(Command|Query)\.cs$'); do
+  name=$(basename "$file" .cs)
+  echo "$name: $(grep -rlw "$name" "$base.Api" "$base.Infrastructure" "$base.Application" --include=*.cs | xargs -n1 basename | grep -v "^${name%Command}Handler\|^${name%Query}Handler\|^$name" | tr '\n' ' ')"
+done
+```
+
+2. Sent by a gRPC service: reachable. Check that the BFF has the endpoint, the frontend the client and
+   `LocalAppHostTests.cs` the test. Sent only by a policy or the infrastructure: internal and done,
+   unless the person also does it themselves, such as deleting the own profile picture.
+   Sent by nobody: unfinished, the next step is 3.
+3. Compare with "Use cases" in `docs/domains/<context>.md`. A use case without a command has not been
+   started; name the entries under "Open questions" that block it.
+4. Answer with three short lists: done, unfinished with its next step, not started. Recommend one, with
+   the exact call, such as `/vertical-slice People ProfilePicture 3`.
 
 ## Before step 1
 
