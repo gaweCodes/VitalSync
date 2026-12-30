@@ -110,7 +110,10 @@ Bounded-context decomposition is iterative — see `docs/domains/`.
   This covers every file: C#, Razor (`@* *@` and HTML comments), CSS, JavaScript, JSON, project and
   props files, workflow YAML, PowerShell, `.editorconfig`, `.gitignore`, and code examples in
   `*.md`. There is no exception for CSS. Knowledge a comment would carry belongs in a clearer name or
-  in `docs/`. Only generated code is exempt, such as EF Core migrations. The rule is enforced: the
+  in `docs/`. Only generated code, such as EF Core migrations, and the files Spec Kit supplies under
+  `.specify/` and `.claude/skills/speckit-*` are exempt; leave those as supplied. What is written with
+  Spec Kit is not exempt: the constitution, specifications and bug reports hold no HTML comments, so
+  give the constitution's sync impact report in the chat instead. The rule is enforced: the
   analyzer in `tools/VitalSync.Analyzers` fails the build with `VSY0001` on comments in C#, Razor,
   CSS and JavaScript, and a repository test in `tests/VitalSync.Analyzers.Tests` checks every other
   file. A file type without known comment syntax fails that test until it is added to the scanner.

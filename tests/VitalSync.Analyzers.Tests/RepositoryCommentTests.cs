@@ -54,7 +54,7 @@ public sealed class RepositoryCommentTests
 
         return [.. output
             .Split('\0', StringSplitOptions.RemoveEmptyEntries)
-            .Where(file => File.Exists(Path.Combine(root, file)))];
+            .Where(file => !SpecKitFiles.Supplies(file) && File.Exists(Path.Combine(root, file)))];
     }
 
     private static string RepositoryRoot()
