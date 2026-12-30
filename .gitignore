@@ -292,3 +292,5 @@ FodyWeavers.xsd
 *.received.txt
 
 aspire-output/
+
+.claude/settings.local.json
