@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+env:
+  MSBUILDDISABLENODEREUSE: "1"
+  UseSharedCompilation: "false"
+
 concurrency:
   group: build-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
