@@ -9,6 +9,10 @@ permissions:
   contents: read
   deployments: read
 
+env:
+  MSBUILDDISABLENODEREUSE: "1"
+  UseSharedCompilation: "false"
+
 concurrency:
   group: deploy
   cancel-in-progress: false

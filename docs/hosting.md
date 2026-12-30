@@ -91,6 +91,10 @@ opens nothing on the server.
   on the same server. The two repositories' runs are not serialised: they share Docker, the CPU and
   the memory, and each leaves the other's containers alone. Their test containers publish their
   ports on the loopback address too, so the home network reaches nothing while a build runs.
+- **No shared build processes** — MSBuild and the C# compiler otherwise leave processes running
+  that the next build of the same user takes over, and a runner ends what its own job started once
+  that job is over. So that no run loses a process to the other runner's clean-up, `build.yml` and
+  `deploy.yml` switch off this reuse, at the price of somewhat slower builds.
 
 ## What runs
 
@@ -220,7 +224,8 @@ computer.**
   managed from anywhere the tailnet reaches. SSH is not published on the home router either.
 - **A key per computer** — every management computer signs in with an SSH key of its own, registered
   on the server. Retiring a computer removes its key and leaves every other one untouched.
-- **Keys only** — SSH accepts no password and no sign-in as oot, so a guessed or leaked password
+- **Keys only** — SSH accepts no password and no sign-in as 
+oot, so a guessed or leaked password
   does not open the server. The password of the owner's account signs in only at the server's
   console, which stays the way in if every key is lost.
 - **Replaceable** — the server depends on no particular management computer, and the management
