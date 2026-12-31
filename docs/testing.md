@@ -94,9 +94,9 @@ ordinary test run is the gate and no separate pipeline step is needed.
 
 ## No comments
 
-The repository holds no comments of any kind, in any file. Generated code such as EF Core migrations
-is the only exemption. A convention that nothing checks erodes one review at a time, so this one is
-checked in two places.
+The repository holds no comments of any kind, in any file. Two things are exempt: generated code such
+as EF Core migrations, and the files Spec Kit supplies, which its next update would overwrite. A
+convention that nothing checks erodes one review at a time, so this one is checked in two places.
 
 - **The build** fails on a comment in C#, Razor, CSS or JavaScript. A Roslyn analyzer, added to
   every project, reads the C# syntax tree and the project's Razor, CSS and JavaScript files, so a
@@ -106,7 +106,9 @@ checked in two places.
 - **A repository test** checks every other file under version control: project files, JSON, workflow
   YAML, PowerShell, `.editorconfig`, `.gitignore` and the code blocks in Markdown. A file type, or a
   code block language, whose comment syntax the scanner does not know fails the test instead of
-  passing silently, so a new kind of file cannot slip past the rule.
+  passing silently, so a new kind of file cannot slip past the rule. The test skips Spec Kit's own
+  skills, scripts, templates, extensions, integrations and workflows. What VitalSync writes with
+  Spec Kit stays checked: the constitution, the specifications and the bug reports.
 
 Both sides share one scanner per syntax, which understands strings, so a URL or a `/*` inside a
 string literal is not taken for a comment.
