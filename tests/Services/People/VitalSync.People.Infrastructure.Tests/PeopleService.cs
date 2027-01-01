@@ -29,9 +29,9 @@ public sealed class PeopleService : IAsyncLifetime
 
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
-    private readonly PostgreSqlContainer container = new PostgreSqlBuilder("postgres:18.3").Build();
+    private PostgreSqlContainer? container;
 
-    private readonly RabbitMqContainer broker = new RabbitMqBuilder("rabbitmq:4.3").Build();
+    private RabbitMqContainer? broker;
 
     private readonly string masterKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
@@ -46,12 +46,20 @@ public sealed class PeopleService : IAsyncLifetime
 
     public string WriteConnectionString => ConnectionStringFor("people-write");
 
-    public Uri BrokerUri => new(broker.GetConnectionString());
+    public Uri BrokerUri => new(Broker.GetConnectionString());
+
+    private PostgreSqlContainer Container =>
+        container ?? throw new InvalidOperationException(SkipReason ?? "The PostgreSQL container has not started.");
+
+    private RabbitMqContainer Broker =>
+        broker ?? throw new InvalidOperationException(SkipReason ?? "The RabbitMQ container has not started.");
 
     public async ValueTask InitializeAsync()
     {
         try
         {
+            container = new PostgreSqlBuilder("postgres:18.3").Build();
+            broker = new RabbitMqBuilder("rabbitmq:4.3").Build();
             await Task.WhenAll(container.StartAsync(), broker.StartAsync());
         }
         catch (DockerUnavailableException exception) when (Environment.GetEnvironmentVariable(RequireContainersVariable) != "1")
@@ -79,8 +87,15 @@ public sealed class PeopleService : IAsyncLifetime
     public async ValueTask DisposeAsync()
     {
         await StopHostAsync();
-        await container.DisposeAsync();
-        await broker.DisposeAsync();
+        if (container is not null)
+        {
+            await container.DisposeAsync();
+        }
+
+        if (broker is not null)
+        {
+            await broker.DisposeAsync();
+        }
     }
 
     public async Task RestartAsync(Func<Task> whileStopped)
@@ -186,7 +201,7 @@ public sealed class PeopleService : IAsyncLifetime
     }
 
     private string ConnectionStringFor(string database) =>
-        new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { Database = database }.ConnectionString;
+        new NpgsqlConnectionStringBuilder(Container.GetConnectionString()) { Database = database }.ConnectionString;
 
     private IHost BuildHost()
     {
@@ -226,7 +241,7 @@ public sealed class PeopleService : IAsyncLifetime
 
     private async Task ExecuteAsync(string sql)
     {
-        var executed = await container.ExecScriptAsync(sql);
+        var executed = await Container.ExecScriptAsync(sql);
         if (executed.ExitCode != 0)
         {
             throw new InvalidOperationException($"'{sql}' failed: {executed.Stderr}");
