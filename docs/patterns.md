@@ -10,7 +10,9 @@ intended design rather than shipped behavior.
 ## Domain-Driven Design
 
 The domain layer is the heart of each service. It models the business explicitly and depends on
-nothing else — no framework types, no infrastructure, no third-party libraries.
+no infrastructure, no framework types and no third-party libraries. There are two exceptions:
+Thessera supplies the building blocks of the domain model, and NodaTime supplies time zones and
+calendar days independently of the operating system.
 
 ### Entity
 

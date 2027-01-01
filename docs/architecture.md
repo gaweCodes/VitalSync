@@ -86,8 +86,8 @@ Every microservice is built the same way, and dependencies point inward: the dom
 about the application layer, which knows nothing about infrastructure. A contract lives in the
 innermost layer that consumes it. Each layer is a project of its own.
 
-- **Domain** — aggregates, entities, value objects and domain events. No infrastructure, no
-  third-party types.
+- **Domain** — aggregates, entities, value objects and domain events. No infrastructure, and
+  no third-party types except those of Thessera and NodaTime.
 - **Application** — commands, queries and their handlers, plus the pipeline around them.
 - **Infrastructure** — persistence, messaging and the wiring that binds the layers to real
   products.
