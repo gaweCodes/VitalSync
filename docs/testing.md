@@ -130,6 +130,9 @@ of two services, so a forbidden reference is proven to be caught rather than ass
 The frontend may reference only the service defaults, the design system and the REST contracts of
 the BFF, never a gRPC contract of a service, and the REST contracts reference nothing.
 
+The domain project of a service may reference only the packages `GaWeCodes.Thessera.Domain` and
+`NodaTime`, apart from packages used only at build time.
+
 The test also requires every gRPC contract project to reference `protobuf-net` at build time, since
 without it the contract analyzers silently do not run. That the analyzers do fail the build is
 proven the same way: a small project kept beside the tests, set up like a real contract project and

@@ -30,6 +30,11 @@ internal static class ReferenceRules
         [IntegrationEvents] = "GaWeCodes.Thessera.Application",
     };
 
+    private static readonly Dictionary<string, string[]> RestrictedPackages = new(StringComparer.Ordinal)
+    {
+        ["Domain"] = ["GaWeCodes.Thessera.Domain", "NodaTime"],
+    };
+
     private static readonly Dictionary<string, string> AnalyzerPackages = new(StringComparer.Ordinal)
     {
         [GrpcContracts] = "protobuf-net",
@@ -80,6 +85,13 @@ internal static class ReferenceRules
                     var found = packages.Count == 0 ? "none" : string.Join(", ", packages);
                     violations.Add($"{project.Name} must reference {expected} as its only package, but references {found}.");
                 }
+            }
+
+            if (layer is not null && RestrictedPackages.TryGetValue(layer.Name, out var permitted))
+            {
+                violations.AddRange(project.PackageReferences
+                    .Where(package => !package.BuildOnly && !permitted.Contains(package.Name, StringComparer.Ordinal))
+                    .Select(package => $"{project.Name} must not reference the package {package.Name}."));
             }
 
             if (layer is not null

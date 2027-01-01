@@ -3,6 +3,7 @@ namespace VitalSync.Architecture.Tests;
 public sealed class ReferenceRuleTests
 {
     private const string Analyzers = "GaWeCodes.Thessera.Analyzers";
+    private const string Domain = "VitalSync.People.Domain";
     private const string ProtobufNet = "protobuf-net";
 
     [Fact]
@@ -75,6 +76,29 @@ public sealed class ReferenceRuleTests
         Assert.StartsWith($"{contract} must reference ", violation, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("Npgsql")]
+    [InlineData("GaWeCodes.Thessera.Application")]
+    [InlineData("NodaTime.Testing")]
+    public void A_forbidden_package_in_a_domain_project_is_reported(string package)
+    {
+        var projects = WithDomainPackage(new PackageReference(package, BuildOnly: false));
+
+        var violation = Assert.Single(ReferenceRules.Violations(projects));
+        Assert.Equal($"{Domain} must not reference the package {package}.", violation);
+    }
+
+    [Theory]
+    [InlineData("GaWeCodes.Thessera.Domain", false)]
+    [InlineData("NodaTime", false)]
+    [InlineData("Npgsql", true)]
+    public void An_allowed_or_build_only_package_in_a_domain_project_is_not_reported(string package, bool buildOnly)
+    {
+        var projects = WithDomainPackage(new PackageReference(package, buildOnly));
+
+        Assert.Empty(ReferenceRules.Violations(projects));
+    }
+
     [Fact]
     public void A_grpc_contract_project_without_protobuf_net_as_a_build_only_package_is_reported()
     {
@@ -102,6 +126,12 @@ public sealed class ReferenceRuleTests
         var violation = Assert.Single(ReferenceRules.Violations(projects));
         Assert.Equal($"{name} in {location} is not a layer of its service.", violation);
     }
+
+    private static List<ProjectFile> WithDomainPackage(PackageReference package) =>
+        [.. ValidComposition()
+            .Select(project => project.Name == Domain
+                ? project with { PackageReferences = [.. project.PackageReferences, package] }
+                : project)];
 
     private static List<ProjectFile> ValidComposition()
     {
